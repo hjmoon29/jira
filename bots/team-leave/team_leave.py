@@ -431,8 +431,152 @@ def _missing_logins(page, c):
     return miss
 
 
+# ---------- 2026-11-30: 메신저 상태(자동 로그인) → 캘린더 API ----------
+WORKS_PROFILE = os.path.join(os.path.expanduser("~"), ".playwright-works-profile")  # 메신저 봇과 같은 프로필
+WORKS_LOGIN_DIR = os.path.join(os.path.dirname(HERE), "intimacy")  # works_login.py (DPAPI 저장 비밀번호로 자동 로그인)
+CAL_TOKEN = os.path.join(os.path.expanduser("~"), ".gmail-mcp", "calendar-token.json")
+CAL_API = "https://www.googleapis.com/calendar/v3"
+
+
+def read_team_messenger(c, log=print):
+    """메신저 프로필로 주소록 팀 화면을 열어(로그인 화면이면 저장 비밀번호로 자동 로그인) 팀원 상태 표시 목록"""
+    if WORKS_LOGIN_DIR not in sys.path:
+        sys.path.insert(0, WORKS_LOGIN_DIR)
+    import works_login
+    with _playwright(log)() as p:
+        ctx = None
+        for attempt in range(6):  # 월페이퍼 갱신(메신저 읽기)과 겹치면 프로필이 잠겨 있음 → 1분 간격 재시도
+            try:
+                ctx = p.chromium.launch_persistent_context(
+                    WORKS_PROFILE, channel=CHANNEL, headless=False, locale="ko-KR", timezone_id="Asia/Seoul",
+                    args=["--window-position=-32000,-32000", "--window-size=1400,900"], viewport={"width": 1400, "height": 900})
+                break
+            except Exception as e:  # noqa: BLE001
+                if attempt == 5:
+                    raise BotError(f"메신저 브라우저를 열지 못했습니다(메신저 봇이 쓰는 중일 수 있음): {str(e)[:120]}")
+                log(f"메신저 브라우저 사용 중 — 1분 뒤 다시 시도 ({attempt + 1}/5)")
+                time.sleep(60)
+        try:
+            page = ctx.pages[0] if ctx.pages else ctx.new_page()
+            try:
+                page.goto(c["orgunit_url"], wait_until="commit", timeout=60000)
+                page.wait_for_selector("span.text strong, #j_password", timeout=40000)
+            except Exception:  # noqa: BLE001
+                pass
+            r = works_login.try_login(page, ok_selector="span.text strong")
+            if r not in ("ok", "not_login_page"):
+                raise BotError(f"네이버웍스 자동 로그인 안 됨: {r}")
+            return read_team(page, c, log)
+        finally:
+            ctx.close()
+
+
+def _cal_headers():
+    import requests
+    t = json.load(open(CAL_TOKEN, encoding="utf-8"))
+    if "calendar.events" not in (t.get("scope") or ""):
+        raise BotError("캘린더 토큰에 일정 등록 권한이 없습니다 (~/.gmail-mcp/calendar_oauth.py 다시 실행)")
+    r = requests.post("https://oauth2.googleapis.com/token", data={
+        "client_id": t["client_id"], "client_secret": t["client_secret"],
+        "refresh_token": t["refresh_token"], "grant_type": "refresh_token"}, timeout=30).json()
+    if "access_token" not in r:
+        raise BotError(f"캘린더 토큰 갱신 실패: {r.get('error_description') or r.get('error')}")
+    return {"Authorization": "Bearer " + r["access_token"]}
+
+
+def _cal_id(H, name):
+    import requests
+    items = requests.get(f"{CAL_API}/users/me/calendarList", headers=H, timeout=30).json().get("items", [])
+    for x in items:
+        if x.get("summary") == name or x.get("summaryOverride") == name:
+            if x.get("accessRole") not in ("owner", "writer"):
+                raise BotError(f"'{name}' 캘린더에 일정을 넣을 권한이 없습니다 (권한: {x.get('accessRole')})")
+            return x["id"], [i["id"] for i in items]
+    raise BotError(f"'{name}' 캘린더를 찾지 못했습니다")
+
+
+def _cal_day_titles(H, cal_ids, day):
+    """보이는 캘린더 전부에서 그날 일정 제목 (직접 넣은 휴가 일정과 중복 방지용)"""
+    import requests
+    out = []
+    for cid in cal_ids:
+        if "holiday" in cid or "#contacts" in cid or "#weather" in cid:
+            continue
+        r = requests.get(f"{CAL_API}/calendars/{requests.utils.quote(cid)}/events", headers=H, timeout=30, params={
+            "timeMin": f"{day}T00:00:00+09:00", "timeMax": f"{day + dt.timedelta(days=1)}T00:00:00+09:00",
+            "singleEvents": "true", "timeZone": "Asia/Seoul"}).json()
+        out += [e.get("summary", "") for e in r.get("items", []) if e.get("status") != "cancelled"]
+    return out
+
+
+def _cal_add(H, cal_id, day, title):
+    import requests
+    r = requests.post(f"{CAL_API}/calendars/{requests.utils.quote(cal_id)}/events", headers=H, timeout=30, json={
+        "summary": title, "start": {"date": day.isoformat()}, "end": {"date": (day + dt.timedelta(days=1)).isoformat()},
+        "transparency": "transparent"})
+    if r.status_code >= 300:
+        raise BotError(f"캘린더 등록 실패: {r.text[:150]}")
+
+
+def _check_api(log=print, register=True):
+    """메신저 상태값으로 판단 → 캘린더 API 로 등록. 로그인 창 없이 동작."""
+    c = config()
+    st = load_state()
+    today = dt.datetime.now(KST).date()
+    done_keys = {(d["date"], d["name"], d["status"]) for d in st.get("done", [])}
+    people, added, errors = [], [], []
+    progress(10, "메신저(주소록)에서 팀원 상태 읽는 중")
+    for disp in read_team_messenger(c, log):
+        name, status = parse_status(disp, c["statuses"])
+        people.append({"name": name, "display": disp, "status": status})
+    targets = [x for x in people if x["status"] and (not c.get("members") or x["name"] in c["members"])]
+    log(f"팀원 {len(people)}명 중 대상 상태 {len(targets)}명 (메신저 상태 기준)" + (": " + ", ".join(f"{x['name']}({x['status']})" for x in targets) if targets else ""))
+    todo = [x for x in targets if (today.isoformat(), x["name"], x["status"]) not in done_keys]
+    for x in targets:
+        if x not in todo:
+            x["result"] = "이미 등록"
+    if todo:
+        progress(55, f"구글 캘린더 오늘 일정 확인 중 (등록 대상 {len(todo)}명)")
+        H = _cal_headers()
+        cal_id, all_ids = _cal_id(H, c["calendar"])
+        existing = _cal_day_titles(H, all_ids, today)
+        for i, x in enumerate(todo):
+            progress(65 + 30 * i / len(todo), f"캘린더 등록 중 ({i + 1}/{len(todo)}) {x['name']}")
+            key = (today.isoformat(), x["name"], x["status"])
+            title = c.get("title_format", "{name} {status}").format(name=x["name"], status=x["status"])
+            now = dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M")
+            if already_there(existing, x["name"], x["status"]):
+                x["result"] = "캘린더에 이미 있음"
+                st.setdefault("done", []).append({"date": key[0], "name": key[1], "status": key[2], "title": title + " (기존 일정)", "at": now})
+                log(f"건너뜀(이미 있음): {title}")
+                continue
+            if not register:
+                x["result"] = "등록 예정(미리보기)"
+                continue
+            try:
+                _cal_add(H, cal_id, today, title)
+                st.setdefault("done", []).append({"date": key[0], "name": key[1], "status": key[2], "title": title, "at": now})
+                added.append(title)
+                x["result"] = "등록함"
+                log(f"등록: {today:%m/%d} {title} → {c['calendar']}")
+            except BotError as e:
+                x["result"] = f"실패: {e}"
+                errors.append(f"{title}: {e}")
+                log(f"실패: {title} — {e}")
+    if register:
+        st.setdefault("checks", []).append({"at": dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "targets": len(targets),
+                                            "added": len(added), "errors": len(errors), "via": "messenger+api"})
+        save_state(st)
+    return {"people": people, "added": added, "errors": errors, "date": today.isoformat()}
+
+
 def check(log=print, register=True, auto_login=True):
-    """check 실행. 로그인이 필요하면(auto_login) 로그인 창을 띄워 로그인을 받은 뒤 이어서 진행한다."""
+    """1순위: 메신저 상태(자동 로그인) → 캘린더 API. 안 되면 예전 방식(전용 프로필 화면·로그인 창)."""
+    if os.path.isfile(CAL_TOKEN):
+        try:
+            return _check_api(log, register)
+        except BotError as e:
+            log(f"메신저+API 방식 실패 → 예전 방식으로: {e}")
     for attempt in range(3):
         try:
             return _check(log, register, preflight=auto_login and attempt == 0)

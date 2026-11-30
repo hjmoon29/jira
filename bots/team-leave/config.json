@@ -1,8 +1,21 @@
 {
-  "orgunit_url": "https://contact.worksmobile.com/p/web/domain/187888/orgunit/220000000766134",
-  "calendar": "IoT기획팀",
-  "statuses": ["휴가", "휴가(오전)", "휴가(오후)", "경조휴가"],
-  "title_format": "{name} {status}",
-  "members": [],
-  "times": "08:40, 10:00, 13:30"
+    "orgunit_url":  "https://contact.worksmobile.com/p/web/domain/187888/orgunit/220000000766134",
+    "calendar":  "IoT기획팀",
+    "statuses":  [
+                     "휴가",
+                     "휴가(오전)",
+                     "휴가(오후)",
+                     "경조휴가",
+                     "연차",
+                     "반차",
+                     "오전반차",
+                     "오후반차",
+                     "반반차",
+                     "병가"
+                 ],
+    "title_format":  "{name} {status}",
+    "members":  [
+
+                ],
+    "times":  "08:40, 10:00, 13:30"
 }
