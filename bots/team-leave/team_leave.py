@@ -381,10 +381,20 @@ def day_events(page, day):
     return texts
 
 
+# 직접 넣은 일정은 표현이 제각각('오후 반차', '연차', '휴가 (찾지마세요)' …) → 이 중 한 단어라도 있으면 휴가 일정으로 봄
+LEAVE_WORDS = ["휴가", "반차", "반반차", "연차", "월차", "병가", "휴무", "경조", "공가", "리프레시", "OFF", "off"]
+
+
 def already_there(texts, name, status):
-    """같은 날 일정 중 '이름'과 '상태'가 함께 들어 있는 것이 있으면 True (직접 넣은 일정 포함)"""
+    """같은 날 일정 중 '이름'이 들어 있고, 휴가 관련 단어(또는 상태값)가 함께 있는 것이 있으면 True.
+    상태 표현이 달라도(예: 메신저 '휴가(오후)' ↔ 캘린더 '오후 반차') 그 팀원 휴가 일정이 이미 있으면 등록하지 않음."""
     n, s = _norm(name), _norm(status)
-    return any(n in _norm(t) and s in _norm(t) for t in texts)
+    words = [_norm(w) for w in LEAVE_WORDS + (config().get("leave_words") or [])]
+    for t in texts:
+        t = _norm(t)
+        if n in t and (s in t or any(w and w in t for w in words)):
+            return True
+    return False
 
 
 def add_event(page, cal_name, day, title):
