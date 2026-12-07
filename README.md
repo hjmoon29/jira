@@ -29,6 +29,8 @@
 
 ## 코드 작성 규칙 (두 PC 공통)
 - **Python 3.9 문법으로 쓴다**: Mac은 시스템 Python 3.9(`/usr/bin/python3`)로 돈다. Windows의 최신 Python에서만 되는 문법은 Mac에서 봇 전체가 안 열린다. 예: f-string `{}` 안에 백슬래시·같은 따옴표 금지(밖에서 변수로 계산), `match` 문, `X | Y` 타입 표기 금지.
+- '변경 올리기'(자동 동기화 포함)는 `bots/py39check.py`로 바뀐 .py 를 검사해 3.9 에서 안 되는 문법이면 올리지 않는다. 받은 코드에 문제가 있으면 동기화 메뉴에 점과 문구가 뜬다.
+- 업무봇 본체(hub.py)가 바뀌어 들어오면 봇이 실행 중이 아닐 때 스스로 다시 켠다(같은 포트·같은 화면 키라 열린 화면은 그대로). Windows 창 있는 실행이었다면 창은 닫히고 업무봇은 창 없이 계속 돈다 — 끄기는 `IoT업무봇 종료.bat`.
 - 올리기 전 확인: `python3 -c "import ast,sys;[ast.parse(open(f,encoding='utf-8').read()) for f in sys.argv[1:]]" $(git ls-files '*.py')` (Mac에서 오류 없어야 함).
 
 ## 같이 쓰기 (동기화)
