@@ -1629,6 +1629,9 @@ $("result").addEventListener("click", async e => {
 let ps = null, psHideDone = false;
 try { psHideDone = localStorage.getItem("hub.ps.hideDone") === "1"; } catch (e) {}
 const psMD = s => s ? s.slice(2, 10).replace(/-/g, "/") : "";  // yy/MM/dd — 연도까지 표시
+// 미완료 칸의 예정일(기한)이 오늘보다 지났는지 — 표시 시점 기준으로 계산
+const psToday = () => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`; };
+const psLate = (c, st) => !!(c.date && st !== "완료" && st !== "미착수" && c.date.slice(0, 10) < psToday());
 function psProgress(p) {
   const st = ps.stages.filter(s => ((p.cells || {})[s.id] || {}).status !== "해당없음");
   const done = st.filter(s => ((p.cells || {})[s.id] || {}).status === "완료").length;
@@ -1673,7 +1676,7 @@ function renderPs(d) {
     const c = (p.cells || {})[s.id] || {}, st = c.status || "미착수";
     const tip = [s.label, st, c.date, c.memo, c.src === "Jira" ? "(Jira에서 채움)" : ""].filter(Boolean).join(" · ");
     return `<td><button type="button" class="pcell" data-psc="${esc(p.id)}" data-stage="${esc(s.id)}" title="${esc(tip)}">
-      <span class="pill st-${esc(st)}">${esc(st === "미착수" ? "–" : st)}</span>${c.date ? `<small>${esc(psMD(c.date))}</small>` : ""}${c.memo || c.link ? `<span class="dot">${c.src === "Jira" ? "J" : "✎"}</span>` : ""}</button></td>`;
+      <span class="pill st-${esc(st)}">${esc(st === "미착수" ? "–" : st)}</span>${c.date ? `<small${psLate(c, st) ? ' style="color:#C2412D;font-weight:700"' : ""}>${st !== "완료" ? "~" : ""}${esc(psMD(c.date))}${psLate(c, st) ? " 지남" : ""}</small>` : ""}${c.memo || c.link ? `<span class="dot">${c.src === "Jira" ? "J" : "✎"}</span>` : ""}</button></td>`;
   };
   const row = (p, i) => {
     const [dn, tot] = psProgress(p), nx = psNext(p), pct = tot ? Math.round(dn / tot * 100) : 0;
@@ -2261,7 +2264,7 @@ function pjPsStrip(p) {
     const c = (q.cells || {})[s.id] || {}, st = c.status || "미착수";
     const tip = [s.label, st, c.date, c.memo].filter(Boolean).join(" · ");
     return `<button type="button" class="pschip st-${esc(st)}${nx && nx.id === s.id ? " next" : ""}" data-psc="${esc(q.id)}" data-stage="${esc(s.id)}" title="${esc(tip)}">
-      <span class="l">${esc(s.label.replace(/^사양 전달 · /, "전달·"))}</span><span class="v">${esc(st === "미착수" ? "–" : st)}${c.date ? " " + esc(psMD(c.date)) : ""}</span></button>`;
+      <span class="l">${esc(s.label.replace(/^사양 전달 · /, "전달·"))}</span><span class="v">${esc(st === "미착수" ? "–" : st)}${c.date ? " " + (st !== "완료" ? "~" : "") + esc(psMD(c.date)) + (psLate(c, st) ? " 지남" : "") : ""}</span></button>`;
   };
   return `<section class="pjsec pjps"><h4>📊 진행상황 <span class="pjn">${dn}/${tot}</span><span class="pjpsg"><i style="width:${pct}%"></i></span>
       <span class="muted">${nx ? "다음: <b>" + esc(nx.label) + "</b>" : "모든 단계 완료"}</span><span class="sp"></span>

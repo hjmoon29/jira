@@ -426,9 +426,9 @@ def jira_fill():
         done_n += 1
         try:
             try:  # 하위 문서가 에픽 링크 또는 상위(parent)로 묶여 있음
-                kids = jt.search(f'"Epic Link" = {epic} OR parent = {epic}', "summary,status,resolutiondate", 500)
+                kids = jt.search(f'"Epic Link" = {epic} OR parent = {epic}', "summary,status,resolutiondate,duedate", 500)
             except Exception:
-                kids = jt.search(f'"Epic Link" = {epic}', "summary,status,resolutiondate", 500)
+                kids = jt.search(f'"Epic Link" = {epic}', "summary,status,resolutiondate,duedate", 500)
         except Exception as e:
             log.append(f"{p['name']}: Jira 조회 실패 — {e}")
             continue
@@ -473,7 +473,15 @@ def jira_fill():
             if cur and cur.get("src") != "Jira":
                 continue  # 직접 입력한 값 우선
             dates = [h["fields"].get("resolutiondate") or "" for h in hits if status_of(h) == "완료"]
-            new = {"status": st, "date": (max(dates)[:10] if st == "완료" and dates else ""), "memo": ("[1·2차 통합] " if single else "") + ", ".join(f"{h['key']} {h['fields']['summary']}" for h in hits[:4]) + (" 외" if len(hits) > 4 else ""),
+            # 미완료 단계: 아직 안 끝난 문서들의 Jira 기한(duedate) 중 가장 늦은 날 = 단계 예정일
+            dues = [h["fields"].get("duedate") or "" for h in hits if status_of(h) != "완료"]
+            dues = [x[:10] for x in dues if x]
+            if st == "완료":
+                date = max(dates)[:10] if dates else ""
+            else:
+                date = max(dues) if dues else ""
+            due_note = f" · 기한 {date}" if st != "완료" and date else (" · 기한 없음" if st != "완료" else "")
+            new = {"status": st, "date": date, "memo": ("[1·2차 통합] " if single else "") + ", ".join(f"{h['key']} {h['fields']['summary']}" for h in hits[:4]) + (" 외" if len(hits) > 4 else "") + due_note,
                    "link": f"https://jira.coway.com/browse/{hits[0]['key']}" if len(hits) == 1 else
                    f"https://jira.coway.com/issues/?jql=" + "key%20in%20(" + ",".join(h["key"] for h in hits) + ")",
                    "src": "Jira", "at": now()}
