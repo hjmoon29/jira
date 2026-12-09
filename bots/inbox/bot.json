@@ -6,14 +6,65 @@
   "tagline": "새 메일·메신저를 답장 필요·할 일·참고로 정리",
   "description": "마지막으로 확인한 뒤 새로 온 Gmail 메일과 네이버웍스 메신저 대화를 한곳에 모아, Claude가 '답장 필요 / 할 일 / 참고'로 나누고 한 줄로 요약합니다. 메일은 Gmail에서 열기·읽음 처리·답장 초안, 메신저는 대화방 열기, 둘 다 내 할 일에 넣기·확인 완료를 바로 할 수 있습니다. 사적인 대화는 요약하지도 보여 주지도 않습니다. 답장 초안은 만들기만 하고 보내지 않습니다.",
   "actions": [
-    {"id": "board", "label": "모아 보기", "auto": true, "timeout": 30, "fields": []},
     {
-      "id": "refresh", "label": "새로 확인", "button": "지금 확인", "timeout": 1200, "progress": true,
+      "id": "board",
+      "label": "모아 보기",
+      "auto": true,
+      "timeout": 30,
+      "fields": []
+    },
+    {
+      "id": "refresh",
+      "label": "새로 확인",
+      "button": "지금 확인",
+      "timeout": 1200,
+      "progress": true,
       "fields": [
-        {"name": "sources", "label": "확인할 곳", "type": "multi", "options": ["메일", "메신저"], "default": ["메일", "메신저"]},
-        {"name": "fresh_msg", "label": "메신저 지금 새로 받기 (1~3분 더 걸림)", "type": "checkbox", "default": true,
-         "help": "끄면 아침·수시 갱신(10·12·14·16시) 때 받아 둔 메신저 대화로만 확인합니다. 메신저 로그인이 풀려 있으면 로그인 창은 띄우지 않고 받아 둔 대화로 확인합니다.\n처음엔 최근 24시간, 이후엔 지난번 확인 이후 새로 온 것만 봅니다."}
+        {
+          "name": "sources",
+          "label": "확인할 곳",
+          "type": "multi",
+          "options": [
+            "메일",
+            "메신저"
+          ],
+          "default": [
+            "메일",
+            "메신저"
+          ]
+        },
+        {
+          "name": "fresh_msg",
+          "label": "메신저 지금 새로 받기 (1~3분 더 걸림)",
+          "type": "checkbox",
+          "default": true,
+          "help": "끄면 아침·수시 갱신(10·12·14·16시) 때 받아 둔 메신저 대화로만 확인합니다. 메신저 로그인이 풀려 있으면 로그인 창은 띄우지 않고 받아 둔 대화로 확인합니다.\n처음엔 최근 24시간, 이후엔 지난번 확인 이후 새로 온 것만 봅니다."
+        }
       ]
+    },
+    {
+      "id": "done",
+      "label": "확인 완료",
+      "hidden": true,
+      "timeout": 30
+    },
+    {
+      "id": "read",
+      "label": "읽음 처리",
+      "hidden": true,
+      "timeout": 60
+    },
+    {
+      "id": "task",
+      "label": "내 할 일에 넣기",
+      "hidden": true,
+      "timeout": 30
+    },
+    {
+      "id": "draft",
+      "label": "답장 초안",
+      "hidden": true,
+      "timeout": 300
     }
   ]
 }

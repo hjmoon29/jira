@@ -146,7 +146,7 @@ def project_names():
         return []
 
 
-def classify(items, me, log):
+def classify(items, me, log, email=""):
     if not items:
         return {}
     projs = project_names()
@@ -159,9 +159,12 @@ def classify(items, me, log):
               "각 항목을 하나씩 판단해 JSON 배열만 출력하세요(설명 없이). 원소: "
               '{"id": 항목 id, "cls": "reply"|"todo"|"info"|"private", "summary": 한 줄 요약(존댓말, 60자 이내), '
               '"why": 그렇게 나눈 이유(25자 이내), "project": 관련 프로젝트 이름 또는 "", "due": "YYYY-MM-DD" 또는 ""}\n'
-              f"- reply: {me}님에게 직접 묻거나 회신·확인을 요청해 {me}님이 답해야 하는 것\n"
-              f"- todo: 답장보다 작업(작성·검토·반영·일정 대응)이 생긴 것. 기한이 보이면 due 에\n"
-              "- info: 공지·참조(CC)·자동 알림·이미 끝난 대화·단순 공유\n"
+              f"- {me}님 메일 주소: {email or '모름'}. 메일의 '받는 사람'에 이 주소가 있으면 {me}님에게 직접 온 메일, '참조'에만 있으면 참조\n"
+              f"- 메신저 대화에서 '나:'로 시작하는 줄은 {me}님이 보낸 메시지. 마지막 질문·요청에 {me}님이 이미 답했으면 info\n"
+              f"- reply: {me}님에게(직접 수신·이름 호명·@태그·1:1 대화) 묻거나 회신·확인·의견·자료를 요청했는데 아직 {me}님 답이 없는 것\n"
+              f"- todo: 답장보다 {me}님이 해야 할 작업(작성·검토·반영·일정 대응·회의 참석 준비)이 생긴 것. 기한이 보이면 due 에\n"
+              "- info: 공지·참조(CC)만·자동 알림·다른 사람끼리의 대화·이미 끝난 대화·단순 공유\n"
+              f"- 놓치면 곤란한 것을 찾는 게 목적이다. {me}님 담당 프로젝트이고 {me}님 대응이 필요해 보이면 reply/todo 쪽으로\n"
               "- private: 업무와 무관한 사적 대화(안부·잡담·개인 약속 등). 애매하면 private. private 은 summary 를 빈 문자열로\n"
               "- 사람 이름에는 '님'. 계정·비밀번호·카드번호 같은 민감정보는 요약에 절대 쓰지 말 것\n"
               f"- 프로젝트 목록: {', '.join(projs) or '없음'}\n\n" + "\n\n".join(blocks))
@@ -184,7 +187,8 @@ def refresh(srcs=("mail", "msg"), fresh_msg=True, log=print):
     st = jload(STATE, {})
     since = dt.datetime.fromisoformat(st["last_check"]) if st.get("last_check") else dt.datetime.now() - dt.timedelta(hours=FIRST_HOURS)
     started = dt.datetime.now()
-    me = mt.whoami().get("name") or "나"
+    who = mt.whoami()
+    me, email = who.get("name") or "나", who.get("email") or ""
     progress(3, "시작하는 중")
     new = []
     errs = []
@@ -206,7 +210,7 @@ def refresh(srcs=("mail", "msg"), fresh_msg=True, log=print):
     old = jload(ITEMS, [])
     have = {x["id"] for x in old}
     new = [x for x in new if x["id"] not in have]
-    cls = classify(new, me, log) if new else {}
+    cls = classify(new, me, log, email) if new else {}
     progress(94, "정리하는 중")
     added = 0
     for it in new:

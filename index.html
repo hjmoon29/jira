@@ -802,6 +802,34 @@ body.pjmode main { max-width: none !important; }
 .pjatt.saved { border-color: var(--ok); }
 .pjatt.saved .muted { color: var(--ok); }
 .app.mini .pjauto { display: none; }
+
+/* 메일·메신저 확인 */
+.ibtabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0 12px}
+.ibtabs button{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;color:var(--fg)}
+.ibtabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.ibtabs button b{margin-left:4px}
+.ibtabs .sp{flex:1}
+.ibtabs label{font-size:13px;color:var(--muted);display:flex;gap:4px;align-items:center}
+.ibmeta{font-size:12.5px;color:var(--muted);margin:0 0 8px}
+.ibcard{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;background:var(--panel);padding:10px 12px;margin:0 0 8px}
+.ibcard.reply{border-left-color:#C2412D}.ibcard.todo{border-left-color:#A86B00}.ibcard.info{border-left-color:#9AA5B4}
+.ibcard.done{opacity:.55}
+.ibhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.ibsrc{display:inline-flex;align-items:center;gap:4px;font-weight:600;color:var(--fg)}
+.ibsrc svg{width:15px;height:15px}
+.ibchip{background:var(--chip);border-radius:6px;padding:1px 7px;font-size:12px;color:var(--fg)}
+.ibchip.cls-reply{background:#FBE6E2;color:#A3321F}.ibchip.cls-todo{background:#FDF1D8;color:#7A4E00}.ibchip.cls-info{background:#EEF2F7}
+.ibchip.due{background:#FDF1D8;color:#7A4E00}.ibchip.new{background:var(--accent);color:#fff}
+.ibsum{font-weight:600;margin:6px 0 2px;font-size:14.5px}
+.ibsub{font-size:12.5px;color:var(--muted)}
+.ibcard details{margin-top:6px}.ibcard details summary{font-size:12.5px;color:var(--muted);cursor:pointer}
+.ibcard pre{white-space:pre-wrap;font:12.5px/1.5 var(--sans);background:var(--bg);border-radius:8px;padding:8px;margin:6px 0 0;max-height:220px;overflow:auto}
+.ibacts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.ibacts button,.ibacts a{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:5px 10px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--fg);text-decoration:none}
+.ibacts button:hover,.ibacts a:hover{border-color:var(--accent);color:var(--accent)}
+.ibacts .pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.ibdraft{margin-top:8px}.ibdraft textarea{width:100%;min-height:150px;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:8px;font:13px/1.55 var(--sans)}
+.ibauto{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
 </style>
 <script>try { document.documentElement.dataset.top = localStorage.getItem("hub.topColor") || "light"; } catch (e) {}</script>
 <style>
@@ -1239,6 +1267,7 @@ function showResult(res, restore) {
   else if (res.view === "tc_list") $("result").innerHTML = renderTcList(res.data);
   else if (res.view === "ux_plan") $("result").innerHTML = renderUx(res.data) + (raw ? `<details><summary>실행 로그</summary>${raw}</details>` : "");
   else if (res.view === "ux_list") $("result").innerHTML = renderUxList(res.data);
+  else if (res.view === "inbox") $("result").innerHTML = renderInbox(res.data) + (raw ? `<details><summary>확인 기록</summary>${raw}</details>` : "");
   else if (res.view === "my_tasks") $("result").innerHTML = renderMyTasks(res.data) + (raw ? `<details><summary>실행 로그</summary>${raw}</details>` : "");
   else if (res.view === "minutes_list") { $("result").innerHTML = head + renderMinList(res.data); pollMinutes(res.data); }
   else if (res.view === "minutes_doc") $("result").innerHTML = (res.ok ? "" : `<p class="status bad">${esc(res.text || "오류")}</p>`) + renderMinDoc(res.data);
@@ -2160,6 +2189,8 @@ async function mascLines() {
   const runKey = Object.keys(runs).find(k => runs[k].running);
   if (over.length) L.push(["late", `기한 지난 일이 ${over.length}건 있어요… '${over[0].title.slice(0, 22)}' 먼저 볼까요?`, [["기한 목록 보기", "due"], ["내 할 일 열기", "mytasks"]]]);
   if (td.length) L.push(["alert", `오늘까지인 일 ${td.length}건! '${td[0].title.slice(0, 22)}'`, [["기한 목록 보기", "due"], ["내 할 일 열기", "mytasks"]]]);
+  const ibc = (ibData && ibData.counts) || {};
+  if (ibc.reply) L.push(["surprise", `답장할 메일·메신저가 ${ibc.reply}건 있어요`, [["메일·메신저 확인 열기", "inbox"]]]);
   if (nm || nj) L.push(["surprise", `${[nm ? `새 메일 ${nm}건` : "", nj ? `새 Jira ${nj}건` : ""].filter(Boolean).join(" · ")} 와 있어요. 프로젝트 대응에서 N 표시를 눌러 보세요`, [["프로젝트 대응 열기", "pj"]]]);
   if (run.length) L.push(["work", `'${run[0].label || "실행"}' 열심히 하는 중이에요. 다른 일 하셔도 돼요`, [["진행 화면 보기", "run:" + runKey]]]);
   if (mascLimitHi >= 70) L.push([mascLimitHi >= 90 ? "alert" : "late", `Claude 한도를 ${mascLimitHi}% 썼어요. 큰 작업은 리셋 뒤에 하는 게 좋아요`, [["토큰 사용량 보기", "token"]]]);
@@ -2202,6 +2233,7 @@ function peekAct(a) {
   if (a === "due") return dueAlert(true);
   if (a === "mytasks") { if (pjMode()) setMode("tools"); return selectBot("my-tasks"); }
   if (a === "pj") return setMode("pj");
+  if (a === "inbox") { if (pjMode()) setMode("tools"); return selectBot("inbox"); }
   if (a === "token") { if (pjMode()) setMode("tools"); return selectBot("daily-summary"); }
   if (a === "game") { if (pjMode()) setMode("tools"); return openGame(Math.random() < .5 ? "run" : "tap"); }
   if (a === "again") return setTimeout(() => mascPeek(true), 650);
@@ -2209,13 +2241,14 @@ function peekAct(a) {
   if (a === "off") { const d = new Date(); d.setHours(24, 0, 0, 0); try { localStorage.setItem("hub.peekOffUntil", String(d.getTime())); } catch (x) {} return; }
   if (a.startsWith("run:")) { const [b, ac] = a.slice(4).split("/"); if (b === "projects") return setMode("pj"); if (pjMode()) setMode("tools"); return selectBot(b, ac); }
 }
-async function mascPeek(force) {
+async function mascPeek(force, line) {
   if (!force) setTimeout(mascPeek, (4 + Math.random() * 4) * 60e3);
   if (!force && (peekOff() || document.hidden || document.querySelector("dialog[open]") || document.querySelector(".peek,.greet"))) return;
   if (document.documentElement.classList.contains("nomasc")) return;
   if (force) document.querySelectorAll(".peek,.greet").forEach(e => e.remove());
   let [st, txt, acts] = mascPickLine(await mascLines());
-  if (force && Math.random() < .55) { const w = WAKE_LINES[Math.random() * WAKE_LINES.length | 0]; [st, txt, acts] = ["", w[0], w[1]]; }
+  if (line) [st, txt, acts] = line;
+  else if (force && Math.random() < .55) { const w = WAKE_LINES[Math.random() * WAKE_LINES.length | 0]; [st, txt, acts] = ["", w[0], w[1]]; }
   acts = acts || [];
   const right = force || Math.random() < .5, g = document.createElement("div");
   g.className = "peek"; g.style[right ? "right" : "left"] = (force ? 70 : right ? 40 + Math.random() * 200 : 300 + Math.random() * 260) + "px";
@@ -2331,6 +2364,79 @@ function freshBar(label, at, btn, sub) {
   return `<div class="fresh${a.stale ? " stale" : ""}">${esc(label)} <b>${at ? esc(at) : "없음"}</b>${a.txt ? ` <span class="ago">(${a.txt}${a.stale ? " — 하루 넘게 지났습니다" : ""})</span>` : at ? "" : ` <span class="ago">— 아직 가져온 적이 없습니다</span>`}
     ${sub ? `<span class="muted" style="font-size:12px">${sub}</span>` : ""}<span class="sp"></span>${btn}</div>`;
 }
+// 메일·메신저 확인: 답장 필요·할 일·참고 분류 카드
+let ibData = null, ibFilter = "all", ibShowDone = false;
+try { ibFilter = localStorage.getItem("hub.ibFilter") || "all"; ibShowDone = localStorage.getItem("hub.ibShowDone") === "1"; } catch (e) {}
+const IB_CLS = { reply: "답장 필요", todo: "할 일", info: "참고" };
+const IB_ICON = { mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
+  msg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>' };
+function ibAutoOn() { try { return localStorage.getItem("hub.ibAuto") === "1"; } catch (e) { return false; } }
+function renderInbox(d) {
+  ibData = d || ibData || { items: [], counts: {} };
+  const c = ibData.counts || {}, all = ibData.items || [];
+  const list = all.filter(x => (ibShowDone || !x.done) && (ibFilter === "all" || x.cls === ibFilter));
+  const tab = (k, l, n) => `<button type="button" data-ibf="${k}" class="${ibFilter === k ? "on" : ""}">${l}${n != null ? `<b>${n}</b>` : ""}</button>`;
+  const md = s => s ? s.slice(5).replace("-", "/") : "";
+  const card = x => {
+    const mail = x.src === "mail", id = esc(x.id);
+    const acts = [mail ? `<a href="${esc(x.link)}" target="_blank" rel="noopener" class="pri">Gmail에서 열기</a>` : `<a href="${esc(x.link)}" target="_blank" rel="noopener" class="pri">대화방 열기</a>`,
+      mail && x.unread ? `<button type="button" data-ib="read" data-id="${id}">읽음 처리</button>` : "",
+      mail ? `<button type="button" data-ib="draft" data-id="${id}">${x.draft ? "답장 초안 다시 만들기" : "답장 초안 만들기"}</button>` : "",
+      x.task ? `<span class="ibchip">내 할 일에 있음</span>` : `<button type="button" data-ib="task" data-id="${id}">내 할 일에 넣기</button>`,
+      `<button type="button" data-ib="done" data-id="${id}" data-v="${x.done ? "false" : "true"}">${x.done ? "다시 보기" : "확인 완료"}</button>`].join("");
+    return `<div class="ibcard ${x.cls}${x.done ? " done" : ""}">
+      <div class="ibhead"><span class="ibsrc">${IB_ICON[x.src] || ""}${mail ? "메일" : "메신저"}</span><span class="ibchip cls-${x.cls}">${IB_CLS[x.cls] || ""}</span>
+        ${mail && x.unread ? '<span class="ibchip new">안 읽음</span>' : ""}${x.project ? `<span class="ibchip">${esc(x.project)}</span>` : ""}${x.due ? `<span class="ibchip due">기한 ${md(x.due)}</span>` : ""}
+        <span>${esc(x.from || "")}</span><span>· ${esc(md(x.at.slice(0, 10)) + " " + x.at.slice(11))}</span>${!mail && x.count ? `<span>· 새 메시지 ${x.count}건</span>` : ""}</div>
+      <div class="ibsum">${esc(x.summary || x.title)}</div>
+      <div class="ibsub">${mail ? "제목: " : "대화방: "}${esc(x.title)}${x.why ? ` · ${esc(x.why)}` : ""}</div>
+      <details><summary>내용 미리보기</summary><pre>${esc(x.text || "")}</pre></details>
+      ${x.draft ? `<div class="ibdraft"><textarea readonly>${esc(x.draft)}</textarea><div class="ibacts"><button type="button" data-ibcopy>초안 복사</button><a href="${esc(x.link)}" target="_blank" rel="noopener">Gmail에서 답장하기</a><span class="ibsub">초안만 만들었어요. 보내기는 직접 해 주세요.</span></div></div>` : ""}
+      <div class="ibacts">${acts}</div></div>`;
+  };
+  return `<div class="ibtabs">${tab("all", "전체", (c.reply || 0) + (c.todo || 0) + (c.info || 0))}${tab("reply", "답장 필요", c.reply || 0)}${tab("todo", "할 일", c.todo || 0)}${tab("info", "참고", c.info || 0)}
+    <span class="sp"></span><label><input type="checkbox" data-ibdone ${ibShowDone ? "checked" : ""}>확인 완료도 보기</label>
+    <label class="ibauto"><input type="checkbox" data-ibauto ${ibAutoOn() ? "checked" : ""}>30분마다 자동 확인</label></div>
+    <p class="ibmeta">마지막 확인 ${esc(ibData.last_run || "아직 없음")}${ibData.archive_at ? ` · 메신저 받아 둔 시각 ${esc(ibData.archive_at.replace("T", " ").slice(0, 16))}` : ""} · 최근 7일 보관 · 사적인 대화는 표시하지 않아요</p>
+    ${list.length ? list.map(card).join("") : `<p class="empty">${all.length ? "이 칸에 볼 것이 없어요." : "아직 확인한 소식이 없어요. [새로 확인]에서 [지금 확인]을 눌러 주세요."}</p>`}`;
+}
+document.addEventListener("click", async e => {
+  const f = e.target.closest("[data-ibf]");
+  if (f) { ibFilter = f.dataset.ibf; try { localStorage.setItem("hub.ibFilter", ibFilter); } catch (x) {} $("result").innerHTML = renderInbox(); return; }
+  if (e.target.closest("[data-ibcopy]")) { const t = e.target.closest(".ibdraft").querySelector("textarea"); try { await navigator.clipboard.writeText(t.value); e.target.textContent = "복사했어요"; } catch (x) { t.select(); } return; }
+  const b = e.target.closest("[data-ib]"); if (!b) return;
+  const a = b.dataset.ib, params = { id: b.dataset.id }; if (a === "done") params.done = b.dataset.v;
+  b.disabled = true; const t0 = b.textContent; if (a === "draft") b.textContent = "초안 만드는 중… (30초쯤)";
+  const res = await api("/api/run", { bot: "inbox", action: a, params }).catch(() => ({ ok: false, text: "서버 연결 실패" }));
+  if (res.ok && res.view === "inbox") { ibData = res.data; if (bot && bot.id === "inbox") { (runs[curKey()] ||= {}).res = res; $("result").innerHTML = renderInbox(res.data); } }
+  else { b.disabled = false; b.textContent = t0; alert(res.text || "실행하지 못했습니다"); }
+});
+document.addEventListener("change", e => {
+  if (e.target.matches("[data-ibdone]")) { ibShowDone = e.target.checked; try { localStorage.setItem("hub.ibShowDone", ibShowDone ? "1" : "0"); } catch (x) {} $("result").innerHTML = renderInbox(); }
+  if (e.target.matches("[data-ibauto]")) { try { localStorage.setItem("hub.ibAuto", e.target.checked ? "1" : "0"); } catch (x) {} if (e.target.checked) ibAutoSoon(); }
+});
+// 30분마다 자동 확인 (메신저는 받아 둔 대화로) → 새로 '답장 필요'가 생기면 웃는 오리가 알려 줌
+let ibAutoBusy = false, ibAutoTimer = null;
+function ibAutoSoon() { clearTimeout(ibAutoTimer); ibAutoTimer = setTimeout(ibAutoRun, 5000); }
+async function ibAutoRun() {
+  clearTimeout(ibAutoTimer); ibAutoTimer = setTimeout(ibAutoRun, 30 * 60e3);
+  if (!ibAutoOn() || ibAutoBusy || Object.values(runs).some(r => r.running && r.bot === "inbox")) return;
+  ibAutoBusy = true;
+  const before = new Set(((ibData || {}).items || []).map(x => x.id));
+  const done = startProg("inbox", "refresh", "메일·메신저 자동 확인");
+  const res = await api("/api/run", { bot: "inbox", action: "refresh", params: { sources: ["메일", "메신저"], fresh_msg: false } }).catch(() => null);
+  done(); ibAutoBusy = false;
+  if (!res || !res.ok || res.view !== "inbox") return;
+  ibData = res.data;
+  if (bot && bot.id === "inbox") { (runs["inbox/board"] ||= {}).res = res; if (curKey() === "inbox/board") $("result").innerHTML = renderInbox(res.data); }
+  const fresh = res.data.items.filter(x => !before.has(x.id) && x.cls === "reply" && !x.done);
+  if (fresh.length) mascPeek(true, ["surprise", `답장할 게 ${fresh.length}건 새로 왔어요. '${(fresh[0].summary || fresh[0].title).slice(0, 26)}'`, [["메일·메신저 확인 열기", "inbox"]]]);
+}
+setTimeout(async () => {  // 시작할 때 현재 분류 숫자를 읽어 두고, 자동 확인이 켜져 있으면 예약
+  const r = await api("/api/run", { bot: "inbox", action: "board", params: {} }).catch(() => null);
+  if (r && r.ok && r.data) ibData = ibData || r.data;
+  if (ibAutoOn()) ibAutoTimer = setTimeout(ibAutoRun, 60e3);
+}, 4000);
 function renderMyTasks(d) {
   const lr = d.last_run, wd = "일월화수목금토";
   const dd = s => s ? `${s.slice(5, 10).replace("-", "/")}(${wd[new Date(s.slice(0, 10) + "T00:00").getDay()]})` : "-";
