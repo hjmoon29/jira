@@ -318,8 +318,31 @@ dialog.due .dh b { color: var(--bad); }
 .nomasc .masc { display: none !important; }
 .top .logo .masc + i.nomascl { display: none; } .nomasc .top .logo i.nomascl { display: grid; }
 dialog.due .dh { display: flex; gap: 12px; align-items: center; }
-.prog.hasm { display: flex; gap: 10px; align-items: center; } .prog.hasm > .pin { flex: 1; min-width: 0; }
+.prog .ptrack { position: relative; padding-top: 30px; }
+.prog .pduck { position: absolute; top: 0; left: 0; transition: left .6s ease, transform .6s ease; }
+.prog .pduck > i { top: -6px; right: -10px; min-width: 15px; height: 15px; font-size: 9px; line-height: 11px; }
+.prog .pduck.roam { animation: duckroam 2.8s ease-in-out infinite alternate; }
+@keyframes duckroam { from { left: 0; transform: translateX(0); } to { left: 100%; transform: translateX(-100%); } }
+.nomasc .prog .ptrack { padding-top: 0; }
 .top .logo .masc { margin-right: -2px; }
+/* 결과 카드: 실행이 끝나면 오리가 잠깐 튀어나와 성공/실패를 알림 */
+#resultcard { position: relative; }
+.resduck { position: absolute; top: 8px; right: 14px; display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 6px; border-radius: 22px;
+  background: #fff; border: 1px solid var(--line, #d9dee7); box-shadow: 0 4px 14px rgba(11,42,91,.12); font-size: 13px; font-weight: 600; z-index: 2;
+  animation: duckpop .35s cubic-bezier(.3,1.6,.6,1), duckout .4s ease 5.6s forwards; }
+.resduck.fixed { position: fixed; top: calc(var(--topbar) + 14px); right: 24px; max-width: min(520px, 80vw); z-index: 40; }
+.resduck.ok { color: #1F8A4C; } .resduck.bad { color: #C2412D; border-color: #C2412D; }
+@keyframes duckpop { from { transform: scale(.3) translateY(10px); opacity: 0; } }
+@keyframes duckout { to { transform: translateY(-6px); opacity: 0; visibility: hidden; } }
+.pjnewsec h4 .masc { margin-right: 8px; }
+.pjauto .masc { margin-right: 4px; }
+/* 업무봇을 켰을 때 오른쪽 아래 말풍선 인사 */
+.greet { position: fixed; right: 22px; bottom: 22px; z-index: 50; display: flex; align-items: flex-end; gap: 6px; cursor: pointer;
+  animation: duckpop .4s cubic-bezier(.3,1.6,.6,1); }
+.greet.out { animation: duckout .4s ease forwards; }
+.greet .bub { position: relative; max-width: 280px; margin-bottom: 40px; padding: 10px 14px; background: #fff; border: 1px solid var(--line, #d9dee7);
+  border-radius: 14px 14px 4px 14px; box-shadow: 0 6px 20px rgba(11,42,91,.15); font-size: 13px; line-height: 1.5; color: #1B1F24; }
+.greet .bub b { display: block; font-size: 14px; margin-bottom: 2px; }
 .emptym { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 0; }
 dialog.due ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 52vh; overflow: auto; }
 dialog.due li { display: grid; grid-template-columns: 76px 1fr; gap: 10px; align-items: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
@@ -1019,7 +1042,7 @@ async function runAction(actId, params, as) {
   if (!isBusy(k.split("/")[0])) document.querySelectorAll("[data-extra]").forEach(b => b.disabled = false);
   s.stopping = false;
   st(res.ok ? "ok" : "bad", res.ok ? `완료 (${((Date.now() - t0) / 1000).toFixed(1)}초)` : res.stopped ? "⏹ 중지됨" : "오류");
-  if (mine()) showResult(res);
+  if (mine()) { showResult(res); resultDuck(res); }
   if (bot && bot.id === k.split("/")[0]) renderTabs();
   loadHistory();
 }
@@ -1537,13 +1560,55 @@ const MASC_BADGE = { alert: "!", surprise: "✉", work: "…", done: "✓", late
 function masc(st, size) {
   return `<span class="masc" data-st="${st || ""}" style="width:${size}px;height:${size}px"><img src="/mascot.png" alt="" draggable="false" onerror="document.documentElement.classList.add('nomasc')">${MASC_BADGE[st] ? `<i>${MASC_BADGE[st]}</i>` : ""}</span>`;
 }
+function emptyDuck(msg, st) { return `<div class="emptym">${masc(st || "done", 72)}<p class="empty" style="margin:0">${msg}</p></div>`; }
+// 실행이 끝났을 때만 (목록을 다시 그리는 등은 X) 결과 카드 오른쪽 위에 오리가 6초 동안 나와 결과를 알림
+function resultDuck(res) {
+  const c = $("resultcard"); if (!c || !res) return;
+  c.querySelectorAll(".resduck").forEach(e => e.remove());
+  const ok = res.ok !== false;
+  const msg = ok ? (res.headline ? String(res.headline).slice(0, 40) : "다 했어요") : res.stopped ? "중지했어요" : "문제가 생겼어요";
+  c.insertAdjacentHTML("afterbegin", `<div class="resduck ${ok ? "ok" : "bad"}" role="status">${masc(ok ? "done" : "alert", 34)}<span>${esc(msg)}</span></div>`);
+}
+// 프로젝트 대응 '새로 확인'처럼 결과 카드가 없는 화면: 화면 오른쪽 위에 같은 오리 말풍선을 6초 띄움
+function duckToast(ok, msg, st) {
+  document.querySelectorAll(".resduck.fixed").forEach(e => e.remove());
+  const d = document.createElement("div");
+  d.className = `resduck fixed ${ok ? "ok" : "bad"}`; d.setAttribute("role", "status"); d.title = "누르면 닫힘";
+  d.innerHTML = `${masc(st || (ok ? "done" : "alert"), 34)}<span>${esc(msg)}</span>`;
+  d.addEventListener("click", () => d.remove());
+  document.body.appendChild(d); setTimeout(() => d.remove(), 6200);
+}
+function pjDoneMsg() {  // 새로 확인 직후 지금 프로젝트(전체면 합계)의 새 메일·Jira 건수
+  const P = (pj && pj.projects) || [], L = pjSel === PS_SEL ? P : P.filter(x => x.id === pjSel);
+  const nm = L.reduce((n, x) => n + (x.counts.new_mail || 0), 0), nj = L.reduce((n, x) => n + (x.counts.new_jira || 0), 0);
+  return [nm || nj ? "surprise" : "done", nm || nj ? `새로 확인 끝! 새 메일 ${nm}건 · 새 Jira ${nj}건` : "새로 확인 끝! 새로 온 건 없어요"];
+}
+// 업무봇을 켰을 때(창마다 한 번) 오른쪽 아래 말풍선으로 오늘 상황 인사. 7초 뒤 또는 누르면 사라짐
+async function greetDuck() {
+  try { if (sessionStorage.getItem("hub.greeted")) return; sessionStorage.setItem("hub.greeted", "1"); } catch (e) {}
+  await new Promise(r => setTimeout(r, 2500));
+  if (document.documentElement.classList.contains("nomasc")) return;
+  const r = await api("/api/due-alert").catch(() => null);
+  const items = (r && r.items) || [], over = items.filter(t => t.left < 0).length, td = items.filter(t => t.left === 0).length;
+  const P = (pj && pj.projects) || [], nm = P.reduce((n, x) => n + (x.counts.new_mail || 0), 0), nj = P.reduce((n, x) => n + (x.counts.new_jira || 0), 0);
+  const h = new Date().getHours(), hi = h < 11 ? "좋은 아침이에요" : h < 14 ? "점심 맛있게 드셨나요" : h < 18 ? "오후도 힘내요" : "늦게까지 수고 많으세요";
+  const parts = [over ? `기한 지난 일 ${over}건` : "", td ? `오늘 기한 ${td}건` : "", nm ? `새 메일 ${nm}건` : "", nj ? `새 Jira ${nj}건` : ""].filter(Boolean);
+  const g = document.createElement("div"); g.className = "greet"; g.title = "누르면 닫힘";
+  g.innerHTML = `<div class="bub"><b>${hi}!</b>${parts.length ? esc(parts.join(" · ")) + " 있어요." : "급한 일은 없어요. 여유로운 하루 되세요."}</div>${masc(over ? "late" : "", 64)}`;
+  document.body.appendChild(g);
+  const bye = () => { g.classList.add("out"); setTimeout(() => g.remove(), 450); };
+  g.addEventListener("click", bye); setTimeout(bye, 7000);
+}
 function progHTML(s) {
   const p = (s && s.prog) || {}, pct = typeof p.pct === "number" ? p.pct : null;
   const sec = s && s.t0 ? Math.max(0, Math.round((Date.now() - s.t0) / 1000)) : null;
   const el = sec === null ? "" : `경과 ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
-  return `<div class="prog hasm" role="progressbar" aria-valuemin="0" aria-valuemax="100"${pct === null ? "" : ` aria-valuenow="${Math.round(pct)}"`}>${masc("work", 34)}<div class="pin">
-    <div class="pbar${pct === null ? " indet" : ""}"><i style="width:${pct || 0}%"></i></div>
-    <div class="pmeta"><b>${pct === null ? "…" : Math.floor(pct) + "%"}</b><span>${esc(p.msg || "시작하는 중")}</span><span class="pt">${el}</span>${stopBtn(s)}</div></div></div>`;
+  // 오리가 막대 위를 따라 걷는다: 진행률을 알면 그 자리에, 모르면 좌우로 왔다 갔다. 1초마다 새로 그려도 움직임이 끊기지 않게 지금 시각만큼 애니메이션을 앞당김
+  const ph = `animation-delay:-${(Date.now() % 2800) / 1000}s`, v = pct === null ? 0 : Math.max(0, Math.min(100, pct));
+  const duck = masc(pct !== null && v >= 100 ? "done" : "work", 30).replace('class="masc"', `class="masc pduck${pct === null ? " roam" : ""}" `).replace('style="', `style="${pct === null ? ph : `left:${v}%;transform:translateX(-${v}%)`};`).replace("<img ", `<img style="${ph}" `);
+  return `<div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100"${pct === null ? "" : ` aria-valuenow="${Math.round(pct)}"`}>
+    <div class="ptrack">${duck}<div class="pbar${pct === null ? " indet" : ""}"><i style="width:${pct || 0}%;${pct === null ? `animation-delay:-${(Date.now() % 1400) / 1000}s` : ""}"></i></div></div>
+    <div class="pmeta"><b>${pct === null ? "…" : Math.floor(pct) + "%"}</b><span>${esc(p.msg || "시작하는 중")}</span><span class="pt">${el}</span>${stopBtn(s)}</div></div>`;
 }
 // 지금 보고 있는 봇에서 실행 중인 진행률 기능 중, 화면 다른 곳(맨 위 막대·실행 버튼 옆)에 게이지가 없는 것을 결과 카드 위에 모아 보여 준다
 function renderProgZone() {
@@ -2166,6 +2231,7 @@ $("tabs").addEventListener("click", e => { const t = e.target.closest(".tab"); i
   loadLimits(); setInterval(loadLimits, 5 * 60e3);
   loadBadges(); setInterval(loadBadges, 60e3);
   dueAlert();
+  greetDuck();
 })();
 // ---------- 실행 직후 팝업: 기한 지난 할 일 + 며칠(내 할 일 설정 alert_days, 기본 3일) 안 남은 할 일 ----------
 // 업무봇을 켜거나 화면을 새로 고칠 때마다 뜸. [오전까지 그만 보기](낮 12시 전에만) / [오늘 그만 보기]로 닫으면 그때까지 안 뜸.
@@ -2308,7 +2374,7 @@ async function pjResume() {  // 화면을 새로 고치기 전에 시작한 '새
   const s = runs[K] = { running: true, t0: cur.t0 * 1000, prog: { pct: cur.pct, msg: cur.msg }, release: holdBusy("projects"), restored: true, label: "새로 확인", bot: "projects", act: "refresh" };
   watchProgress(K, "projects", "refresh", true);
   pjRender();
-  const iv = setInterval(() => { if (!s.running) { clearInterval(iv); pjLoad(); } }, 1500);
+  const iv = setInterval(async () => { if (!s.running) { clearInterval(iv); await pjLoad(); const [st, m] = pjDoneMsg(); duckToast(true, m, st); } }, 1500);
 }
 function pjRender() {
   if (pjSel !== PS_SEL && pj && pj.projects.length && !pj.projects.some(p => p.id === pjSel)) pjSel = (pj.projects.find(p => p.id === pj.sel) || pj.projects[0]).id;
@@ -2338,7 +2404,7 @@ function pjSideHTML() {
       <p class="muted">열린 할 일 <b>${todo}</b>${late ? ` · <span style="color:var(--bad);font-weight:700">기한 지남·오늘 ${late}</span>` : ""}</p>
       <button type="button" class="btn pjsbtn" data-pjrefresh="" title="모든 프로젝트의 메일·Jira·첨부를 새로 확인합니다 (프로젝트마다 Claude 1회)">↻ 전체 새로 확인</button>
       ${(sc => `<button type="button" class="pjauto${sc.on ? " on" : ""}" data-pjsched="1" title="${esc(sc.last ? "마지막 자동 실행 기록: " + sc.last : "아직 자동 실행 기록 없음")}">
-        <span>⏰ ${sc.startup ? "자동 새로 확인" : "매일 아침 자동 확인"}</span><b>${sc.on ? esc(sc.at) + " 켜짐" : "꺼짐"}</b></button>`)(pj.schedule || {})}</div>`;
+        <span>${sc.on ? "⏰ " : masc("sleep", 22)}${sc.startup ? "자동 새로 확인" : "매일 아침 자동 확인"}</span><b>${sc.on ? esc(sc.at) + " 켜짐" : "꺼짐"}</b></button>`)(pj.schedule || {})}</div>`;
 }
 
 // ----- 본문: 프로젝트 작업 공간 -----
@@ -2346,7 +2412,7 @@ function pjMainHTML() {
   if (pjSel === PS_SEL) return psMainHTML();
   if (!pj) return `<p class="status run">프로젝트를 불러오는 중…</p>`;
   const d = pj, p = pjCur(), r = runs["projects/board"] || {}, running = r.running && r.prog;
-  if (!p) return `<div class="pjsec"><p class="empty">프로젝트가 없습니다. 왼쪽 [+ 프로젝트 추가]로 시작하세요.</p></div>`;
+  if (!p) return `<div class="pjsec">${emptyDuck("프로젝트가 없습니다. 왼쪽 [+ 프로젝트 추가]로 시작하세요.", "surprise")}</div>`;
   const dd = p.data, c = p.counts, i = d.projects.indexOf(p), lr = dd.last_run, ago = agoText(lr && lr.at), [nm, rg] = pjSplit(p.name);
   let html = `<div class="pjtop">
     <div class="pjtitle"><div class="crumb">프로젝트 대응 › <b>${esc(p.cat)}</b>${rg ? ` · ${esc(rg)}` : ""}</div>
@@ -2383,7 +2449,7 @@ function pjSecNew(dd, c) {
   const it = (go, k, cls, w, txt) => `<li><button type="button" data-pjgo="${esc(go)}" title="아래 해당 줄로 이동"><span class="k${cls}">${k}</span><span class="w">${esc(w)}</span><span>${esc(txt)}</span></button></li>`;
   const lg = [nm.length || nj.length ? `<b style="color:var(--accent)">N</b> = 지난 확인 뒤 새로 온 메일 ${nm.length} · Jira ${nj.length}` : "",
     lt.length ? `<b style="color:var(--bad)">${lt.length}</b> = 기한 지남·오늘 할 일` : ""].filter(Boolean).join(" · ");
-  return `<section class="pjsec pjnewsec"><h4>🆕 왼쪽 표시가 가리키는 것<span class="lg">${lg}</span></h4><ul>
+  return `<section class="pjsec pjnewsec"><h4>${masc(nm.length || nj.length ? "surprise" : "late", 40)}왼쪽 표시가 가리키는 것<span class="lg">${lg}</span></h4><ul>
     ${nm.map(m => it("pjm-" + m.id, "새 메일", "", pjWhen(m.when), m.subject + " — " + (m.sent ? "보냄" : String(m.from || "").replace(/<[^>]+>/, "").replace(/"/g, "").trim()))).join("")}
     ${nj.map(j => it("pjj-" + j.key, "새 Jira", "", pjWhen(j.at), j.key + " " + j.summary)).join("")}
     ${lt.map(t => it("pjt-" + t.id, t.due < td ? "기한 지남" : "오늘까지", " late", pjDD(t.due), t.title)).join("")}</ul></section>`;
@@ -2419,7 +2485,7 @@ function pjSecTodo(dd) {
         <span class="sub">${kind === "hold" ? `보류 ${esc((t.hold_at || "").slice(5, 16))} · ` : kind === "done" ? `완료 ${esc((t.done_at || "").slice(5, 16))} ${esc(t.done_by || "")} · ` : ""}${esc(t.why || "")}${t.link ? ` · <a href="${esc(t.link)}" target="_blank" rel="noopener">${esc(t.src_label || "원문")}</a>` : ""} · ${esc((t.created || "").slice(5, 10))} 등록</span></div>
       ${acts(t, kind)}</div>`;
   return `<section class="pjsec"><h4>✅ 해야 할 일 <span class="pjn">${opn.length}</span>${hold.length ? ` <span class="pjn" style="background:#FFF4E5;color:#B54708">보류 ${hold.length}</span>` : ""}</h4>
-    ${opn.length ? opn.map(t => row(t, "open")).join("") : `<p class="empty">열린 할 일이 없습니다.</p>`}
+    ${opn.length ? opn.map(t => row(t, "open")).join("") : emptyDuck("열린 할 일이 없습니다.")}
     <form class="pjadd" data-pjaddtodo="1"><input type="text" name="title" placeholder="할 일 직접 추가" aria-label="할 일 내용"><input type="date" name="due" aria-label="기한"><button class="btn pjsbtn" type="submit">추가</button></form>
     ${hold.length ? `<details><summary>보류한 일 ${hold.length}건</summary>${hold.map(t => row(t, "hold")).join("")}</details>` : ""}
     ${done.length ? `<details><summary>완료한 일 ${done.length}건</summary>${done.slice(0, 30).map(t => row(t, "done")).join("")}</details>` : ""}</section>`;
@@ -2548,8 +2614,9 @@ async function pjCall(act, params, msg) {
     if (s && r.text) pjLastText = r.text;
     pjShow(r.data);
     if (r.summary) pjMsg("ok", r.summary);
+    if (s) { const [st, m] = pjDoneMsg(); duckToast(true, m, st); }
     if (!r.quiet) loadHistory();
-  } else if (!r.ok) { if (s) pjRender(); pjMsg("bad", r.text || "오류"); }
+  } else if (!r.ok) { if (s) pjRender(); pjMsg("bad", r.text || "오류"); if (s) duckToast(false, r.stopped ? "새로 확인을 중지했어요" : "새로 확인 중 문제가 생겼어요"); }
   else if (msg) pjMsg("", "");
   return r;
 }
