@@ -303,7 +303,7 @@ dialog.ps { border: 1px solid var(--line); border-radius: 6px; padding: 0; width
 dialog.ps::backdrop { background: rgba(10, 20, 35, .45); }
 /* 실행 직후 기한 임박·지난 할 일 팝업 */
 dialog.due { width: min(640px, 94vw); }
-dialog.due .dh { background: var(--bad-soft); }
+dialog.due .dh { background: var(--bad-soft); cursor: move; user-select: none; touch-action: none; }
 dialog.due .dh b { color: var(--bad); }
 dialog.due ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 52vh; overflow: auto; }
 dialog.due li { display: grid; grid-template-columns: 76px 1fr; gap: 10px; align-items: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
@@ -313,8 +313,8 @@ dialog.due li.over .dd { color: var(--bad); }
 dialog.due .tt { font-size: 13px; line-height: 1.45; }
 dialog.due .tt small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 dialog.due .tt b { cursor: pointer; }
-dialog.due .tt b::after { content: " ▾"; color: var(--muted); font-weight: 400; font-size: 11px; }
-dialog.due li.open .tt b::after { content: " ▴"; }
+dialog.due .tt b::after { content: " ▼"; color: var(--muted); font-weight: 400; font-size: 9px; vertical-align: 1px; }
+dialog.due li.open .tt b::after { content: " ▲"; }
 dialog.due .more { display: none; grid-column: 1 / -1; font-size: 12.5px; line-height: 1.5; border-top: 1px dashed var(--line); padding-top: 6px; }
 dialog.due li.open .more { display: block; }
 dialog.due .more .ds { white-space: pre-line; }
@@ -535,6 +535,20 @@ main { max-width: 1100px; }
 .pjdue { font-size: 11.5px; padding: 1px 8px; border-radius: 999px; background: var(--chip); color: var(--fg); white-space: nowrap; }
 .pjdue.late { background: var(--bad-soft); color: var(--bad); font-weight: 700; }
 .pjdue.soon { background: var(--warn-soft); color: var(--warn); }
+/* 왼쪽 메뉴 N·숫자 배지가 가리키는 항목: 상단 안내 + 줄 강조 + 눌러서 이동 */
+.pjrow.isnew { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.pjrow.islate { background: var(--bad-soft); box-shadow: inset 3px 0 0 var(--bad); }
+.pjrow.isnew, .pjrow.islate { padding-left: 10px; padding-right: 6px; border-radius: 4px; }
+.pjrow.flash { animation: pjflash 1.6s ease-out; }
+@keyframes pjflash { 0%, 40% { outline: 3px solid var(--accent); outline-offset: 2px; } 100% { outline: 3px solid transparent; outline-offset: 2px; } }
+.pjnewsec { border: 1px solid var(--accent); }
+.pjnewsec .lg { font-size: 12px; color: var(--muted); font-weight: 400; margin-left: 6px; }
+.pjnewsec ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.pjnewsec li button { all: unset; cursor: pointer; display: flex; gap: 8px; align-items: baseline; width: 100%; padding: 4px 6px; border-radius: 4px; font-size: 13px; }
+.pjnewsec li button:hover, .pjnewsec li button:focus-visible { background: var(--chip); }
+.pjnewsec li .k { flex: none; font-size: 10.5px; font-weight: 700; color: #fff; border-radius: 4px; padding: 0 6px; background: var(--accent); }
+.pjnewsec li .k.late { background: var(--bad); }
+.pjnewsec li .w { flex: none; color: var(--muted); font-size: 12px; }
 .pjnew { font-size: 10.5px; font-weight: 700; color: #fff; background: var(--accent); border-radius: 4px; padding: 0 5px; margin-right: 4px; vertical-align: 1px; }
 .pjatt { display: inline-flex; gap: 4px; align-items: center; border: 1px solid var(--line); background: var(--bg); border-radius: 6px; padding: 2px 8px; margin: 4px 4px 0 0; font-size: 12px; cursor: pointer; color: var(--fg); font-family: inherit; }
 .pjatt:hover { border-color: var(--accent); color: var(--accent); }
@@ -2134,15 +2148,14 @@ $("tabs").addEventListener("click", e => { const t = e.target.closest(".tab"); i
   dueAlert();
 })();
 // ---------- 실행 직후 팝업: 기한 지난 할 일 + 며칠(내 할 일 설정 alert_days, 기본 3일) 안 남은 할 일 ----------
-// 업무봇을 켠 뒤 한 번만 (새로 고침해도 다시 안 뜸). '오늘은 다시 띄우지 않기'를 고르면 그날은 안 뜸.
+// 업무봇을 켜거나 화면을 새로 고칠 때마다 뜸. [오전까지 그만 보기](낮 12시 전에만) / [오늘 그만 보기]로 닫으면 그때까지 안 뜸.
+// 제목줄을 잡고 끌면 팝업을 옮길 수 있음.
 async function dueAlert(force) {
-  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   if (!force) {
-    try { if (sessionStorage.getItem("hub.dueShown") || localStorage.getItem("hub.dueHide") === today) return; } catch (e) {}
+    try { if (Date.now() < +(localStorage.getItem("hub.dueHideUntil") || 0)) return; } catch (e) {}
   }
   const r = await api("/api/due-alert").catch(() => null);
   if (!r || !Array.isArray(r.items) || !r.items.length) return;
-  try { sessionStorage.setItem("hub.dueShown", "1"); } catch (e) {}
   const wd = "일월화수목금토", over = r.items.filter(t => t.left < 0), soon = r.items.filter(t => t.left >= 0);
   const md = s => `${+s.slice(5, 7)}/${+s.slice(8, 10)}(${wd[new Date(s + "T00:00").getDay()]})`;
   const dd = t => t.left < 0 ? `${-t.left}일 지남` : t.left === 0 ? "오늘까지" : `D-${t.left}`;
@@ -2158,12 +2171,32 @@ async function dueAlert(force) {
   g.innerHTML = `<div class="dh"><b id="duedlgt">⏰ 기한이 지났거나 ${r.days}일 안에 끝내야 할 일 <span id="duecnt">${r.items.length}</span>건</b>
       <p>${over.length ? `기한 지남 ${over.length}건` : ""}${over.length && soon.length ? " · " : ""}${soon.length ? `${r.days}일 이내 ${soon.length}건` : ""} — 제목을 누르면 세부 내용, 버튼으로 바로 처리</p></div>
     <div class="db"><ul>${over.map(li).join("")}${soon.map(li).join("")}</ul></div>
-    <div class="df"><label><input type="checkbox" id="duehide"> 오늘은 다시 띄우지 않기</label><span class="sp"></span>
-      <button class="btn" type="button" data-due="close">닫기</button>
+    <div class="df">${new Date().getHours() < 12 ? '<button class="btn" type="button" data-due="am" title="낮 12시까지 다시 띄우지 않음">오전까지 그만 보기</button>' : ""}
+      <button class="btn" type="button" data-due="day" title="오늘 자정까지 다시 띄우지 않음">오늘 그만 보기</button><span class="sp"></span>
+      <button class="btn" type="button" data-due="close" title="닫기 — 새로 고치면 다시 뜸">닫기</button>
       <button class="btn primary" type="button" data-due="go">내 할 일 보기</button></div>`;
+  g.style.margin = g.style.left = g.style.top = "";  // 옮겼던 위치는 다시 띄울 때 가운데로
   g.showModal();
   g.querySelector('[data-due="go"]').focus();
 }
+// 팝업 옮기기: 제목줄(.dh)을 잡고 끌기
+let dueDrag = null, dueMoved = false;
+$("duedlg").addEventListener("pointerdown", e => {
+  const g = $("duedlg");
+  if (!e.target.closest(".dh") || e.button !== 0) return;
+  const r = g.getBoundingClientRect();
+  dueDrag = { dx: e.clientX - r.left, dy: e.clientY - r.top }; dueMoved = false;
+  g.style.margin = "0"; g.style.left = r.left + "px"; g.style.top = r.top + "px";
+  try { e.target.closest(".dh").setPointerCapture(e.pointerId); } catch (err) {}
+  e.preventDefault();
+});
+$("duedlg").addEventListener("pointermove", e => {
+  if (!dueDrag) return;
+  const g = $("duedlg"), w = g.offsetWidth, h = g.offsetHeight;
+  const x = Math.min(Math.max(e.clientX - dueDrag.dx, 40 - w), innerWidth - 40), y = Math.min(Math.max(e.clientY - dueDrag.dy, 0), innerHeight - 40);
+  g.style.left = x + "px"; g.style.top = y + "px"; dueMoved = true;
+});
+$("duedlg").addEventListener("pointerup", () => { if (dueDrag) { dueDrag = null; setTimeout(() => { dueMoved = false; }, 0); } });
 const DUE_DONE = { done: "✓ 완료 처리됨", notmine: "✓ 내 일 아님으로 처리됨", hold: "✓ 보류로 옮김" };
 $("duedlg").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest("[data-duemore]")) { e.preventDefault(); e.target.closest("li").classList.toggle("open"); } });
 $("duedlg").addEventListener("click", async e => {
@@ -2187,8 +2220,12 @@ $("duedlg").addEventListener("click", async e => {
     return;
   }
   const b = e.target.closest("[data-due]");
-  if (!b && e.target !== g) return;  // 바깥(어두운 영역) 클릭도 닫기
-  try { if ($("duehide").checked) localStorage.setItem("hub.dueHide", new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)); } catch (err) {}
+  if (dueMoved) return;  // 끌어서 옮긴 직후의 클릭은 무시
+  if (!b && e.target !== g) return;  // 바깥(어두운 영역) 클릭도 닫기 (다음 새로 고침 때 다시 뜸)
+  const until = new Date();
+  if (b && b.dataset.due === "am") until.setHours(12, 0, 0, 0);
+  if (b && b.dataset.due === "day") until.setHours(24, 0, 0, 0);
+  if (b && (b.dataset.due === "am" || b.dataset.due === "day")) { try { localStorage.setItem("hub.dueHideUntil", String(until.getTime())); } catch (err) {} }
   g.close();
   if (b && b.dataset.due === "go") { setMode("tools"); selectBot("my-tasks", "board"); }
 });
@@ -2307,6 +2344,7 @@ function pjMainHTML() {
         ${lr ? `<br>새 메일 ${lr.mails} · Jira 변경 ${lr.jira} → 할 일 +${lr.todo_new}${lr.todo_done ? ` · 자동 완료 ${lr.todo_done}` : ""}${lr.atts ? ` · 첨부 ${lr.atts}개 저장` : ""}` : "<br>지난번 확인 뒤로 새로 온 것만 읽습니다 (처음은 최근 7일)"}</div>
     </div></div>
     <p id="pjmsg" class="status" hidden></p>`;
+  html += pjSecNew(dd, c);
   html += pjPsStrip(p);
   const nav = [["all", "한눈에"], ["todo", `할 일 ${c.todo}`], ["mail", `메일 ${dd.mails.length}`], ["jira", `Jira ${dd.jira.length}`], ["files", `파일 ${c.files}`]];
   html += `<div class="pjnav" role="tablist" aria-label="섹션">${nav.map(([k, l]) => `<button type="button" role="tab" data-pjtab="${k}" aria-selected="${pjTab === k}">${esc(l)}${k === "mail" && c.new_mail ? ` <i class="pjn nw">${c.new_mail}</i>` : k === "jira" && c.new_jira ? ` <i class="pjn nw">${c.new_jira}</i>` : ""}</button>`).join("")}</div>`;
@@ -2316,6 +2354,33 @@ function pjMainHTML() {
   if (pjLastText) html += `<details><summary>마지막 실행 결과</summary><pre class="out">${esc(pjLastText)}</pre></details>`;
   return html + `<p class="note">저장 위치: ${esc(d.store)}</p>`;
 }
+// 왼쪽 메뉴의 N(새 메일·Jira)과 빨간 숫자(기한 지남·오늘 할 일)가 정확히 어떤 항목인지 — 누르면 그 줄로 이동
+function pjSecNew(dd, c) {
+  const td = today();
+  const nm = dd.mails.filter(m => m.new), nj = dd.jira.filter(j => j.new);
+  const lt = dd.todos.filter(t => t.status === "open" && t.due && t.due <= td).sort((a, b) => a.due.localeCompare(b.due));
+  if (!nm.length && !nj.length && !lt.length) return "";
+  const it = (go, k, cls, w, txt) => `<li><button type="button" data-pjgo="${esc(go)}" title="아래 해당 줄로 이동"><span class="k${cls}">${k}</span><span class="w">${esc(w)}</span><span>${esc(txt)}</span></button></li>`;
+  const lg = [nm.length || nj.length ? `<b style="color:var(--accent)">N</b> = 지난 확인 뒤 새로 온 메일 ${nm.length} · Jira ${nj.length}` : "",
+    lt.length ? `<b style="color:var(--bad)">${lt.length}</b> = 기한 지남·오늘 할 일` : ""].filter(Boolean).join(" · ");
+  return `<section class="pjsec pjnewsec"><h4>🆕 왼쪽 표시가 가리키는 것<span class="lg">${lg}</span></h4><ul>
+    ${nm.map(m => it("pjm-" + m.id, "새 메일", "", pjWhen(m.when), m.subject + " — " + (m.sent ? "보냄" : String(m.from || "").replace(/<[^>]+>/, "").replace(/"/g, "").trim()))).join("")}
+    ${nj.map(j => it("pjj-" + j.key, "새 Jira", "", pjWhen(j.at), j.key + " " + j.summary)).join("")}
+    ${lt.map(t => it("pjt-" + t.id, t.due < td ? "기한 지남" : "오늘까지", " late", pjDD(t.due), t.title)).join("")}</ul></section>`;
+}
+$("pjmain").addEventListener("click", e => {
+  const g = e.target.closest("[data-pjgo]");
+  if (!g) return;
+  const go = () => document.getElementById(g.dataset.pjgo);
+  let el = go();
+  if (!el) {  // 다른 탭(메일·Jira·할 일)에 있으면 그 탭으로 옮긴 뒤 찾음
+    pjTab = g.dataset.pjgo.startsWith("pjm-") ? "mail" : g.dataset.pjgo.startsWith("pjj-") ? "jira" : "todo";
+    pjRender(); el = go();
+  }
+  if (!el) return;
+  el.scrollIntoView({ block: "center", behavior: "smooth" });
+  el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
+});
 function pjSecSummary(dd) {
   return `<section class="pjsec"><h4>📌 지금 상황<span class="sp"></span><span class="muted">${dd.summary_at ? "요약 " + esc(dd.summary_at) : ""}</span></h4>
     ${dd.summary ? pjSumHTML(dd.summary) : `<p class="empty">아직 요약이 없습니다. [↻ 새로 확인]을 누르면 메일·Jira를 읽고 정리합니다.</p>`}</section>`;
@@ -2329,7 +2394,7 @@ function pjSecTodo(dd) {
       ${kind === "open" ? `<button class="btn pjsbtn hold" type="button" data-pjmark="hold" data-tid="${esc(t.id)}" title="일단 보류 (열린 할 일에서 빠짐)">⏸ 보류</button>`
         : `<button class="btn pjsbtn" type="button" data-pjmark="open" data-tid="${esc(t.id)}" title="다시 할 일로">↺ 다시 열기</button>`}
       <button class="btn pjsbtn del" type="button" data-pjmark="delete" data-tid="${esc(t.id)}" title="안 해도 되는 일 — 목록에서 지움">✕ 삭제</button></div>`;
-  const row = (t, kind) => `<div class="pjrow ${kind === "open" ? "" : kind}">
+  const row = (t, kind) => `<div class="pjrow ${kind === "open" ? (t.due && t.due <= today() ? "islate" : "") : kind}" id="pjt-${esc(t.id)}">
       <div class="main"><b>${esc(t.title)}</b> ${kind === "open" ? pjDue(t) : ""} ${kind === "open" && t.priority === "높음" ? `<span class="pjdue late">높음</span>` : ""}
         <span class="sub">${kind === "hold" ? `보류 ${esc((t.hold_at || "").slice(5, 16))} · ` : kind === "done" ? `완료 ${esc((t.done_at || "").slice(5, 16))} ${esc(t.done_by || "")} · ` : ""}${esc(t.why || "")}${t.link ? ` · <a href="${esc(t.link)}" target="_blank" rel="noopener">${esc(t.src_label || "원문")}</a>` : ""} · ${esc((t.created || "").slice(5, 10))} 등록</span></div>
       ${acts(t, kind)}</div>`;
@@ -2376,12 +2441,12 @@ function pjPsStrip(p) {
     <div class="psstrip">${groups.map(g => `<div class="psg"><div class="gh">${esc(g.name)}</div><div class="gc">${g.st.map(chip).join("")}</div></div>`).join("")}</div></section>`;
 }
 function pjSecMail(p, dd, c, lim) {
-  const ms = dd.mails.slice(0, lim);
+  const ms = dd.mails.filter((m, i) => i < lim || m.new);  // 한눈에(6건)에서도 새 메일은 빠지지 않게
   return `<section class="pjsec"><h4>✉️ 메일 <span class="pjn">${dd.mails.length}</span>${c.new_mail ? `<span class="pjn nw">새 ${c.new_mail}</span>` : ""}<span class="sp"></span>
     <span class="muted" title="${esc(p.query.mail || "")}">검색: ${esc(clipS(p.query.mail || "키워드 없음", 60))}</span></h4>
     ${ms.length ? ms.map(m => {
       const files = (m.atts || []).filter(a => !PJ_IMG.test(a.name)), imgs = (m.atts || []).length - files.length;
-      return `<div class="pjrow"><span class="pjwhen">${esc(pjWhen(m.when))}</span>
+      return `<div class="pjrow${m.new ? " isnew" : ""}" id="pjm-${esc(m.id)}"><span class="pjwhen">${esc(pjWhen(m.when))}</span>
       <div class="main">${m.new ? `<span class="pjnew">NEW</span>` : ""}<a class="ttl" href="${esc(m.link)}" target="_blank" rel="noopener">${esc(m.subject)}</a>
         <span class="sub">${m.sent ? "보냄 → " + pjWho(m.to) : pjWho(m.from)}</span>
         <p class="note">${m.note ? "<b>" + esc(m.note) + "</b>" : `<span class="muted">${esc(m.snippet)}</span>`}</p>
@@ -2393,13 +2458,13 @@ function pjSecMail(p, dd, c, lim) {
       : `<p class="empty">가져온 메일이 없습니다.</p>`}</section>`;
 }
 function pjSecJira(p, dd, c, lim) {
-  const js = dd.jira.slice(0, lim);
+  const js = dd.jira.filter((j, i) => i < lim || j.new);
   return `<section class="pjsec"><h4>🧩 Jira 생성·변경 <span class="pjn">${dd.jira.length}</span>${c.new_jira ? `<span class="pjn nw">새 ${c.new_jira}</span>` : ""}</h4>
     ${js.length ? js.map(j => {
       const ch = j.changes.slice().reverse(), head = ch.slice(0, 4), rest = ch.slice(4);
       const li = x => `<li class="k-${esc(x.kind)}"><span class="w">${esc(pjWhen(x.when))} ${esc(x.who)}</span>${esc(x.what)}</li>`;
       const st = /done|완료|closed|resolved/i.test(j.status) ? "완료" : /progress|진행/i.test(j.status) ? "진행중" : "예정";
-      return `<div class="pjrow"><span class="pjwhen">${esc(pjWhen(j.at))}</span>
+      return `<div class="pjrow${j.new ? " isnew" : ""}" id="pjj-${esc(j.key)}"><span class="pjwhen">${esc(pjWhen(j.at))}</span>
       <div class="main">${j.new ? `<span class="pjnew">NEW</span>` : ""}<a class="ttl" href="${esc(j.link)}" target="_blank" rel="noopener">${esc(j.key)}</a> ${esc(j.summary)}
         <span class="sub"><span class="pill st-${st}">${esc(j.status)}</span> · 담당 ${esc(j.assignee || "없음")}${j.due ? " · 기한 " + esc(pjDD(j.due)) : ""}</span>
         ${j.note ? `<p class="note"><b>${esc(j.note)}</b></p>` : ""}
