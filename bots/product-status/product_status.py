@@ -34,7 +34,16 @@ def _drive_root():
             DRIVE_TRIED = "CloudStorage 안: " + (", ".join(os.listdir(cs)) or "비어 있음")
         except OSError as e:
             DRIVE_TRIED = f"CloudStorage 를 읽지 못함 ({e.__class__.__name__}: 권한 확인 필요)"
-    return next((c for c in cands if os.path.isdir(c)), None)
+    found = next((c for c in cands if os.path.isdir(c)), None)
+    if not found and os.name == "nt" and not env:
+        # PC 켠 직후엔 Drive(G:)가 늦게 붙음 — 잠깐 기다려 다시 봄 (없으면 35일 전 로컬 사본을 보여 주던 문제)
+        import time
+        for _ in range(10):
+            time.sleep(2)
+            found = next((c for c in cands if os.path.isdir(c)), None)
+            if found:
+                break
+    return found
 
 
 DRIVE_TRIED = ""
@@ -173,6 +182,12 @@ def _write_local(d):
     tmp = DATA + ".tmp"
     json.dump(d, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     os.replace(tmp, DATA)
+    if DATA_DIR != LOCAL_DIR:  # Drive 를 못 찾을 때 대신 읽는 로컬 사본도 최신으로 유지
+        try:
+            os.makedirs(LOCAL_DIR, exist_ok=True)
+            shutil.copy2(DATA, os.path.join(LOCAL_DIR, "products.json"))
+        except OSError:
+            pass
 
 
 def load():

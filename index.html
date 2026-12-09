@@ -3120,7 +3120,7 @@ function setMode(m) {
   document.body.classList.toggle("pjmode", on);
   document.querySelectorAll("#modesw [data-mode]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.mode === m)));
   try { localStorage.setItem("hub.mode", m); } catch (e) {}
-  if (on) { pjSel = PS_SEL; pjRender(); pjLoad(); pjResume(); }
+  if (on) { pjSel = PS_SEL; pjRender(); pjLoad(); pjResume(); if (ps) psLoad(); }
   else if (!bot) selectBot();
 }
 $("modesw").addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (b) setMode(b.dataset.mode); });
@@ -3382,7 +3382,7 @@ async function pjCall(act, params, msg) {
     if (s && r.text) pjLastText = r.text;
     pjShow(r.data);
     if (r.summary) pjMsg("ok", r.summary);
-    if (s) { const [st, m] = pjDoneMsg(); duckToast(true, m, st, true); }
+    if (s) { const [st, m] = pjDoneMsg(); duckToast(true, m, st, true); psLoad(); }  // 새로 확인 뒤 진행상황(마지막 Jira 반영)도 다시 읽음
     if (!r.quiet) loadHistory();
   } else if (!r.ok) { if (s) pjRender(); pjMsg("bad", r.text || "오류"); if (s) duckToast(false, r.stopped ? "새로 확인을 중지했어요" : "새로 확인 중 문제가 생겼어요"); }
   else if (msg) pjMsg("", "");
@@ -3448,7 +3448,7 @@ document.addEventListener("click", async e => {
   const t = e.target.closest("[data-pjsel],[data-pjnew],[data-pjsched],[data-pjedit],[data-pjmove],[data-pjtab],[data-pjrefresh],[data-pjdone],[data-pjundo],[data-pjtdel],[data-pjmark],[data-pjatt],[data-pjreply],[data-pjjira],[data-pjprev],[data-pjprevclose],[data-pjopen],[data-pjlink],[data-pjunlink],[data-pjsheet]");
   if (!t || !($("pjmain").contains(t) || $("pjside").contains(t))) return;
   const ds = t.dataset;
-  if (ds.pjsel !== undefined) { pjSel = ds.pjsel; pjPrev = null; pjTab = "all"; try { localStorage.setItem("pjSel", pjSel); } catch (_) {} pjRender(); return scrollTo({ top: 0 }); }
+  if (ds.pjsel !== undefined) { pjSel = ds.pjsel; pjPrev = null; pjTab = "all"; try { localStorage.setItem("pjSel", pjSel); } catch (_) {} pjRender(); if (pjSel === PS_SEL) psLoad(); return scrollTo({ top: 0 }); }  // 전체 진행상황은 들어갈 때마다 최신 파일로
   if (ds.pjtab) { pjTab = ds.pjtab; pjRender(); return $("pjmain").querySelector(".pjnav")?.scrollIntoView({ block: "nearest" }); }
   if (ds.pjnew) return pjEdit(null);
   if (ds.pjsched) { if ((pj.schedule || {}).startup) return alert("PC를 켜고 로그인하면 업무봇이 자동으로 열리고 프로젝트 대응·업무 도구를 전부 새로 받아옵니다.\n(작업 스케줄러 IoTWorkBot_Startup · 기록 runs\\startup.log)"); return pjSched(); }
