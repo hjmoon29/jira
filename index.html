@@ -1634,7 +1634,7 @@ function mascSrc(st, key) {
   return pig ? "/mascot-pig.png" : "/mascot.png";
 }
 function mascApply() {  // 로고·실행 버튼(CSS) 그림을 지금 방식에 맞춤
-  const lg = document.querySelector(".top .logo .masc img"); if (lg) { lg.src = logoChar === "otter" ? "/mascot-otter.png?v=2" : "/mascot.png"; lg.parentNode.classList.toggle("otter", logoChar === "otter"); }  // 좌측 상단 로고: 오리(기본) 또는 해달 얼굴
+  const lg = document.querySelector(".top .logo .masc img"); if (lg) { lg.src = logoChar === "otter" ? "/mascot-otter.png?v=3" : "/mascot.png"; lg.parentNode.classList.toggle("otter", logoChar === "otter"); }  // 좌측 상단 로고: 오리(기본) 또는 해달 얼굴
   document.documentElement.style.setProperty("--mascwork", `url(${mascSrc("work", "gobtn")})`);
 }
 let logoChar = "duck"; try { logoChar = localStorage.getItem("hub.logoChar") || "duck"; } catch (e) {}
@@ -1643,7 +1643,7 @@ function logoMenu(ev) {
   ev.stopPropagation();
   let m = document.querySelector(".logomenu"); if (m) { m.remove(); return; }
   m = document.createElement("div"); m.className = "logomenu";
-  const LG = [["duck", "오리", "/mascot.png"], ["otter", "해달", "/mascot-otter.png?v=2"]];
+  const LG = [["duck", "오리", "/mascot.png"], ["otter", "해달", "/mascot-otter.png?v=3"]];
   m.innerHTML = `<h5>로고 캐릭터</h5><div class="lgrow">${LG.map(([k, n, src]) => `<button data-lg="${k}" class="${logoChar === k ? "on" : ""}"><img src="${src}" alt="">${n}</button>`).join("")}</div>`
     + `<h5>화면 곳곳의 캐릭터</h5>${MASC_MODES.map(([k, n]) => `<button data-mm="${k}" class="mm ${mascMode === k ? "on" : ""}">${n}</button>`).join("")}`;
   document.body.appendChild(m);
