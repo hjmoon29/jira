@@ -330,7 +330,11 @@ dialog.due .dh { display: flex; gap: 12px; align-items: center; }
 .nomasc .prog .ptrack { padding-top: 0; }
 .top .logo .masc { width: 40px !important; height: 38px !important; margin-right: -2px; }
 .top .logo .masc.otter { width: 36px !important; height: 36px !important; margin-right: 0; }
-/* ---------- 쉬어가기 게임 (업무 도구 맨 아래) ---------- */
+/* ---------- 쉬어가기 게임 (왼쪽 메뉴 '쉬어가기'에서 열면 본문 전체가 게임) ---------- */
+#gamecard { display: none; }
+body.gamemode:not(.pjmode) main > :not(#gamecard):not(dialog):not(.head) { display: none !important; }
+body.gamemode:not(.pjmode) main .head > :not(.crumb) { display: none; }
+body.gamemode:not(.pjmode) #gamecard { display: block; max-width: 680px; }
 .gamecard .gh { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .gamecard .gh h2 { margin: 0; } .gamecard .gh h2 small { margin-left: 10px; font-weight: 400; font-size: 12.5px; opacity: .7; }
 .gbar { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin: 14px 0 12px; font-size: 14px; }
@@ -400,6 +404,22 @@ dialog.due .dh { display: flex; gap: 12px; align-items: center; }
   box-shadow: 0 6px 20px rgba(11,42,91,.15); font-size: 13px; line-height: 1.5; color: #1B1F24; }
 .peek .bub a { display: block; margin-top: 4px; font-size: 11.5px; color: var(--muted); cursor: pointer; text-decoration: underline; }
 .peek .masc { cursor: pointer; }
+/* 말 거는 캐릭터 잘 보이게: 파란 테두리 말풍선 + 꼬리 + 캐릭터 뒤 노란 후광 + 등장 후 한 번 통통 */
+.peek .bub, .greet .bub { position: relative; border: 2px solid #1F6FD1; background: #fff; color: #1B1F24; font-size: 13.5px;
+  box-shadow: 0 10px 28px rgba(11,42,91,.30), 0 0 0 5px rgba(31,111,209,.14); }
+.peek .bub::before, .greet .bub::before { content: "💬 한마디"; display: block; margin-bottom: 3px; font-size: 11px; font-weight: 700; color: #1F6FD1; }
+.peek .bub::after, .greet .bub::after { content: ""; position: absolute; bottom: 12px; left: -9px; width: 14px; height: 14px; background: #fff;
+  border-left: 2px solid #1F6FD1; border-bottom: 2px solid #1F6FD1; transform: rotate(45deg); }
+.peek.r .bub::after, .greet .bub::after { left: auto; right: -9px; transform: rotate(225deg); }
+.peek .masc, .greet .masc { isolation: isolate; }
+.peek .masc::before, .greet .masc::before { content: ""; position: absolute; inset: -16px -16px -4px; z-index: -1; border-radius: 50%;
+  background: radial-gradient(circle at 50% 55%, rgba(255,210,80,.75) 0%, rgba(255,226,140,.45) 45%, rgba(255,226,140,0) 72%); }
+.peek .masc img, .greet .masc img { filter: drop-shadow(0 3px 6px rgba(0,0,0,.28)); }
+.peek.up .bub { animation: bubpop .5s .45s cubic-bezier(.3,1.6,.6,1) both; }
+.greet .bub { animation: bubpop .5s .2s cubic-bezier(.3,1.6,.6,1) both; }
+@keyframes bubpop { 0% { transform: scale(.6); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.peek.up .masc img { animation: peekwave 1.6s .55s ease-in-out 2; }
+@keyframes peekwave { 25% { transform: rotate(-7deg) translateY(-3px); } 50% { transform: rotate(0); } 75% { transform: rotate(6deg) translateY(-2px); } }
 .emptym { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 0; }
 dialog.due ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 52vh; overflow: auto; }
 dialog.due li { display: grid; grid-template-columns: 76px 1fr; gap: 10px; align-items: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
@@ -776,8 +796,8 @@ body.pjmode main { max-width: none !important; }
     <section class="card" id="histcard"><h2>최근 실행<small id="histn"></small></h2><div class="hist" id="hist" tabindex="0" aria-label="최근 실행 목록"></div></section>
     <section class="card gamecard" id="gamecard">
       <div class="gh"><h2>🎮 쉬어가기 · 톡톡 잡기<small>30초 동안 올라오는 캐릭터를 눌러요. 돼지는 누르면 감점!</small></h2>
-        <button type="button" class="btn ghost" id="gtoggle">펼치기</button></div>
-      <div class="gbody" id="gbody" hidden>
+</div>
+      <div class="gbody" id="gbody">
         <div class="gbar"><span>점수 <b id="gscore">0</b></span><span>남은 시간 <b id="gtime">30</b>초</span><span>최고 <b id="gbest">0</b></span>
           <span class="glegend"><img src="/mascot.png" alt="">+1 <img src="/mascot-smile.png" alt="">+2 <img src="/mascot-otter.png?v=3" alt="">+3 <img src="/mascot-pig.png" alt="">−3</span>
           <button type="button" class="btn" id="gstart">시작</button></div>
@@ -858,7 +878,7 @@ async function loadBadges() {
 }
 function renderBots() {
   const tip = b => b.tagline || (b.actions || []).filter(a => !a.hidden).map(a => a.label).join(" · ");
-  const btn = b => `<button class="bot" data-id="${esc(b.id)}" aria-current="${bot && bot.id === b.id}" title="${esc(b.name + " — " + tip(b))}" aria-label="${esc(b.name)}">
+  const btn = b => `<button class="bot" data-id="${esc(b.id)}" aria-current="${!window.gameView && !!bot && bot.id === b.id}" title="${esc(b.name + " — " + tip(b))}" aria-label="${esc(b.name)}">
     <span class="ic">${icon(b)}</span><span><b>${esc(b.name)}${isBusy(b.id) ? masc("work", 18).replace('class="masc"', 'class="masc runduck" title="실행 중"') : ""}</b><span>${esc(tip(b))}</span></span>${badge(b)}</button>`;
   // bot.json 의 group 으로 묶는다 (순서는 order 순으로 처음 나온 묶음 순). group "system"(동기화 등)은 맨 아래에 따로
   const groups = new Map();
@@ -866,10 +886,13 @@ function renderBots() {
   $("bots").innerHTML = [...groups].map(([g, list]) => {
     return `<div class="grp" role="group" aria-label="${esc(g)}">
       <h3>${esc(g)}</h3>${list.map(btn).join("")}</div>`;
-  }).join("");
+  }).join("") + `<div class="grp" role="group" aria-label="쉬어가기"><h3>쉬어가기</h3>
+    <button class="bot" data-game="1" aria-current="${!!window.gameView}" title="톡톡 잡기 — 30초 캐릭터 잡기 게임" aria-label="톡톡 잡기">
+    <span class="ic">🎮</span><span><b>톡톡 잡기</b><span>지루할 때 30초 캐릭터 잡기</span></span></button></div>`;
   $("botsys").innerHTML = bots.filter(b => b.group === "system").map(btn).join("");
 }
 function selectBot(id, actId) {
+  if (window.gameView) closeGame();  // 게임 화면에서 다른 도구를 고르면 게임을 닫음
   if (id === "product-status" && bots.length) { pjSel = PS_SEL; try { localStorage.setItem("pjSel", pjSel); } catch (_) {} setMode("pj"); id = ""; }  // 제품별 진행상황은 프로젝트 대응 안 '전체 진행상황'
   if (id === "projects" && bots.length) { setMode("pj"); id = ""; }  // 프로젝트 대응은 전용 화면 — 업무 도구 목록에는 없음
   bot = bots.find(b => b.id === id && !["projects", "product-status"].includes(b.id)) || bots.find(b => !["projects", "product-status"].includes(b.id));
@@ -1653,11 +1676,12 @@ const MASC_BADGE = { alert: "!", work: "…", done: "✓", sleep: "z",
 //  split  역할 분담 — 작업 중·완료는 돼지, 알림·기한 지남·새 소식·꺼짐·인사는 오리 (기본)
 //  random 랜덤 — 자리마다 둘 중 하나 (새로 고칠 때마다 바뀜, 그 사이엔 그대로)
 //  duck / pig  한 명만
-const MASC_MODES = [["split", "역할 분담 (돼지=작업·완료, 오리=알림·걱정)"], ["random", "랜덤 등장"], ["duck", "오리만"], ["pig", "돼지만"]];
+const MASC_MODES = [["split", "역할 분담 (돼지=작업·완료, 오리=알림·걱정)"], ["random", "랜덤 등장 (작업·완료는 돼지)"], ["duck", "오리 위주 (작업·완료는 돼지)"], ["pig", "돼지만"]];
 let mascMode = "split"; try { mascMode = localStorage.getItem("hub.mascMode") || "split"; } catch (e) {}
 const mascPick = {};
 function mascSrc(st, key) {
-  const pig = mascMode === "pig" ? true : mascMode === "duck" ? false
+  // 진행 중(work)·다 됨(done) 표시는 어느 방식이든 항상 돼지
+  const pig = mascMode === "pig" || st === "work" || st === "done" ? true : mascMode === "duck" ? false
     : mascMode === "random" ? (mascPick[key || st || "_"] ??= Math.random() < .5) : (st === "work" || st === "done");
   return pig ? "/mascot-pig.png" : "/mascot.png";
 }
@@ -1734,10 +1758,13 @@ function gameEnd() {
   $("gmsg").textContent = sc > best ? `🎉 새 최고 기록 ${sc}점! 이제 다시 일하러 가 볼까요?` : `${sc}점! (최고 ${best}점) 잠깐 쉬었으니 다시 힘내요.`;
   if (typeof duckToast === "function") duckToast(true, sc > best ? `새 최고 기록 ${sc}점!` : `톡톡 잡기 ${sc}점`, "done");
 }
-document.addEventListener("click", e => {
-  if (e.target.id === "gtoggle") { const b = $("gbody"), open = b.hidden; b.hidden = !open; e.target.textContent = open ? "접기" : "펼치기"; if (open) { gameInit(); $("gamecard").scrollIntoView({ behavior: "smooth", block: "nearest" }); } else gameStop(true); }
-  if (e.target.id === "gstart") game.on ? gameStop() : gameStart();
-});
+var gameView = false;
+function openGame() {  // 왼쪽 메뉴 '쉬어가기 > 톡톡 잡기': 본문을 게임 화면으로
+  gameView = true; document.body.classList.add("gamemode"); gameInit(); renderBots();
+  $("crumb").innerHTML = "IoT업무봇(Beta) › <b>쉬어가기</b>"; window.scrollTo({ top: 0 });
+}
+function closeGame() { gameView = false; document.body.classList.remove("gamemode"); gameStop(true); }
+document.addEventListener("click", e => { if (e.target.id === "gstart") game.on ? gameStop() : gameStart(); });
 function mascCycle() {
   const i = MASC_MODES.findIndex(m => m[0] === mascMode), nx = MASC_MODES[(i + 1) % MASC_MODES.length];
   mascMode = nx[0]; try { localStorage.setItem("hub.mascMode", mascMode); } catch (e) {}
@@ -1757,11 +1784,12 @@ function resultDuck(res) {
   c.insertAdjacentHTML("afterbegin", `<div class="resduck ${ok ? "ok" : "bad"}" role="status">${masc(ok ? "done" : "alert", 34)}<span>${esc(msg)}</span></div>`);
 }
 // 프로젝트 대응 '새로 확인'처럼 결과 카드가 없는 화면: 화면 오른쪽 위에 같은 오리 말풍선을 6초 띄움
-function duckToast(ok, msg, st) {
+function duckToast(ok, msg, st, pig) {  // pig: 캐릭터 방식과 상관없이 돼지로
   document.querySelectorAll(".resduck.fixed").forEach(e => e.remove());
   const d = document.createElement("div");
   d.className = `resduck fixed ${ok ? "ok" : "bad"}`; d.setAttribute("role", "status"); d.title = "누르면 닫힘";
-  d.innerHTML = `${masc(st || (ok ? "done" : "alert"), 34)}<span>${esc(msg)}</span>`;
+  let mh = masc(st || (ok ? "done" : "alert"), 34); if (pig) mh = mh.replace(/src="[^"]*"/, 'src="/mascot-pig.png"');
+  d.innerHTML = `${mh}<span>${esc(msg)}</span>`;
   d.addEventListener("click", () => d.remove());
   document.body.appendChild(d); setTimeout(() => d.remove(), 6200);
 }
@@ -1818,7 +1846,7 @@ async function mascPeek() {
   const [st, txt] = mascPickLine(await mascLines());
   const right = Math.random() < .5, g = document.createElement("div");
   g.className = "peek"; g.style[right ? "right" : "left"] = (right ? 40 + Math.random() * 200 : 300 + Math.random() * 260) + "px";
-  if (right) g.style.flexDirection = "row-reverse";
+  if (right) { g.style.flexDirection = "row-reverse"; g.classList.add("r"); }
   g.innerHTML = `${mascSmile(st, 84, true)}<div class="bub" ${right ? 'style="border-radius:14px 14px 4px 14px"' : ""}>${esc(txt)}<a data-peekoff="1">오늘은 그만 나오기</a></div>`;
   document.body.appendChild(g);
   requestAnimationFrame(() => requestAnimationFrame(() => g.classList.add("up")));
@@ -2447,7 +2475,7 @@ function fitHist() {
 }
 addEventListener("resize", () => { clearTimeout(fitHist.t); fitHist.t = setTimeout(fitHist, 150); });
 
-["bots", "botsys"].forEach(n => $(n).addEventListener("click", e => { const b = e.target.closest(".bot"); if (b) { if (pjMode()) setMode("tools"); selectBot(b.dataset.id); } }));
+["bots", "botsys"].forEach(n => $(n).addEventListener("click", e => { const b = e.target.closest(".bot"); if (b) { if (pjMode()) setMode("tools"); if (b.dataset.game) openGame(); else selectBot(b.dataset.id || (bot && bot.id)); } }));
 // 왼쪽 메뉴 접기/펴기 (브라우저에 기억, Ctrl+B)
 function setNav(mini) {
   document.querySelector(".app").classList.toggle("mini", mini);
@@ -2599,7 +2627,7 @@ function pjDue(t) {
 
 // ----- 화면 전환 -----
 function setMode(m) {
-  const on = m === "pj";
+  const on = m === "pj"; if (on && window.gameView) closeGame();
   document.body.classList.toggle("pjmode", on);
   document.querySelectorAll("#modesw [data-mode]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.mode === m)));
   try { localStorage.setItem("hub.mode", m); } catch (e) {}
@@ -2623,7 +2651,7 @@ async function pjResume() {  // 화면을 새로 고치기 전에 시작한 '새
   const s = runs[K] = { running: true, t0: cur.t0 * 1000, prog: { pct: cur.pct, msg: cur.msg }, release: holdBusy("projects"), restored: true, label: "새로 확인", bot: "projects", act: "refresh" };
   watchProgress(K, "projects", "refresh", true);
   pjRender();
-  const iv = setInterval(async () => { if (!s.running) { clearInterval(iv); await pjLoad(); const [st, m] = pjDoneMsg(); duckToast(true, m, st); } }, 1500);
+  const iv = setInterval(async () => { if (!s.running) { clearInterval(iv); await pjLoad(); const [st, m] = pjDoneMsg(); duckToast(true, m, st, true); } }, 1500);
 }
 function pjRender() {
   if (pjSel !== PS_SEL && pj && pj.projects.length && !pj.projects.some(p => p.id === pjSel)) pjSel = (pj.projects.find(p => p.id === pj.sel) || pj.projects[0]).id;
@@ -2863,7 +2891,7 @@ async function pjCall(act, params, msg) {
     if (s && r.text) pjLastText = r.text;
     pjShow(r.data);
     if (r.summary) pjMsg("ok", r.summary);
-    if (s) { const [st, m] = pjDoneMsg(); duckToast(true, m, st); }
+    if (s) { const [st, m] = pjDoneMsg(); duckToast(true, m, st, true); }
     if (!r.quiet) loadHistory();
   } else if (!r.ok) { if (s) pjRender(); pjMsg("bad", r.text || "오류"); if (s) duckToast(false, r.stopped ? "새로 확인을 중지했어요" : "새로 확인 중 문제가 생겼어요"); }
   else if (msg) pjMsg("", "");
