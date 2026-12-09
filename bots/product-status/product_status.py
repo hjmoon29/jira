@@ -422,7 +422,7 @@ def jira_fill():
         epic = (p.get("epic") or "").strip()
         if not epic:
             continue
-        progress(5 + 88 * done_n / max(len(targets), 1), f"{p['name']} 하위 문서 확인 중 ({done_n + 1}/{len(targets)})")
+        progress(5 + 55 * done_n / max(len(targets), 1), f"{p['name']} 하위 문서 확인 중 ({done_n + 1}/{len(targets)})")
         done_n += 1
         try:
             try:  # 하위 문서가 에픽 링크 또는 상위(parent)로 묶여 있음
@@ -470,7 +470,16 @@ def jira_fill():
             sts = [status_of(h) for h in hits]
             st = "완료" if all(x == "완료" for x in sts) else "진행중" if any(x in ("진행중", "완료") for x in sts) else "예정"
             cur = cells.get(s["id"])
-            if cur and cur.get("src") != "Jira":
+            if cur and cur.get("src") in ("메일(자동)", "메신저(자동)"):
+                # 메일·메신저에서 찾은 일정이 Jira 기한보다 우선 — Jira로는 상태만 따라감 (끝나면 Jira 완료로 덮음)
+                if st == "완료":
+                    pass
+                else:
+                    if st == "진행중" and cur.get("status") == "예정":  # 메일·메신저에서 완료로 본 칸은 되돌리지 않음
+                        cur["status"] = "진행중"
+                        filled += 1
+                    continue
+            elif cur and cur.get("src") != "Jira":
                 continue  # 직접 입력한 값 우선
             dates = [h["fields"].get("resolutiondate") or "" for h in hits if status_of(h) == "완료"]
             # 미완료 단계: 아직 안 끝난 문서들의 Jira 기한(duedate) 중 가장 늦은 날 = 단계 예정일
@@ -493,6 +502,14 @@ def jira_fill():
             filled += 1
             log.append(f"{p['name']} · 2차 DPP → 1·2차 통합으로 1차와 같게 표시")
         p["updated"] = now()
+    # 메일·메신저에서 말한 일정(기한·예정일)으로 날짜 채우기 — Jira 기한보다 우선
+    try:
+        import chat_dates
+        n_chat = chat_dates.fill(d, stages, RUNS, now, log.append,
+                                 lambda pct, msg: progress(60 + 35 * pct / 100, msg))
+        filled += n_chat
+    except Exception as e:  # 메일·메신저 확인이 실패해도 Jira 결과는 저장
+        log.append(f"메일·메신저 일정 확인 실패 — {e}")
     progress(95, "저장 중")
     d["jira_at"] = now()
     touch(d)

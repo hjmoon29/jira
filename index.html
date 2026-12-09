@@ -355,6 +355,17 @@ dialog.due .dh { display: flex; gap: 12px; align-items: center; }
 .nomasc #go.running::before { display: none; }
 .bot .runduck { margin-left: 4px; } .bot .runduck img { animation: mascbob 1.2s ease-in-out infinite; }
 .hist .masc { margin-right: 2px; }
+/* 캐릭터 자주 등장: 제목 옆 · 누르면 한마디 · 가끔 화면 아래에서 빼꼼 */
+.head h1 .masc.ttl, .pjtitle h1 .masc.ttl { margin-left: 6px; cursor: pointer; }
+.masc.hop img { animation: masschop .5s ease; } @keyframes masschop { 30% { transform: translateY(-8px) rotate(-6deg); } 60% { transform: translateY(0) rotate(4deg); } }
+.mtalk { position: fixed; z-index: 60; max-width: 260px; padding: 8px 12px; background: #fff; border: 1px solid var(--line, #d9dee7); border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(11,42,91,.16); font-size: 13px; line-height: 1.5; color: #1B1F24; pointer-events: none; animation: duckpop .3s cubic-bezier(.3,1.6,.6,1); }
+.peek { position: fixed; bottom: -120px; z-index: 45; display: flex; align-items: flex-end; gap: 6px; transition: bottom .55s cubic-bezier(.3,1.4,.6,1); }
+.peek.up { bottom: -14px; }
+.peek .bub { margin-bottom: 64px; max-width: 260px; padding: 9px 13px; background: #fff; border: 1px solid var(--line, #d9dee7); border-radius: 14px 14px 14px 4px;
+  box-shadow: 0 6px 20px rgba(11,42,91,.15); font-size: 13px; line-height: 1.5; color: #1B1F24; }
+.peek .bub a { display: block; margin-top: 4px; font-size: 11.5px; color: var(--muted); cursor: pointer; text-decoration: underline; }
+.peek .masc { cursor: pointer; }
 .emptym { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 0; }
 dialog.due ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 52vh; overflow: auto; }
 dialog.due li { display: grid; grid-template-columns: 76px 1fr; gap: 10px; align-items: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
@@ -821,7 +832,7 @@ function selectBot(id, actId) {
   const vis = bot.actions.filter(a => !a.hidden);
   action = vis.find(a => a.id === actId) || vis[0];
   try { localStorage.setItem("hub.last", bot.id + "/" + action.id); } catch (e) {}
-  $("title").innerHTML = `<span class="ic">${icon(bot)}</span>${esc(bot.name)}`;
+  $("title").innerHTML = `<span class="ic">${icon(bot)}</span>${esc(bot.name)}${masc(isBusy(bot.id) ? "work" : (badges[bot.id] && badges[bot.id].n) ? "alert" : "", 34).replace('class="masc"', 'class="masc ttl" title="눌러 보세요"')}`;
   $("desc").textContent = bot.description || "";
   $("crumb").innerHTML = `IoT업무봇(Beta) › <b>${esc(bot.group === "system" ? "관리" : bot.group || "기타")}</b>`;
   renderTabs(); renderBots(); renderForm();
@@ -1638,6 +1649,60 @@ function pjDoneMsg() {  // 새로 확인 직후 지금 프로젝트(전체면 �
   const nm = L.reduce((n, x) => n + (x.counts.new_mail || 0), 0), nj = L.reduce((n, x) => n + (x.counts.new_jira || 0), 0);
   return [nm || nj ? "surprise" : "done", nm || nj ? `새로 확인 끝! 새 메일 ${nm}건 · 새 Jira ${nj}건` : "새로 확인 끝! 새로 온 건 없어요"];
 }
+// ---------- 캐릭터 한마디: 지금 상황(기한·새 소식·실행 중·한도)과 시간대·사용 팁에서 고름 ----------
+let mascLimitHi = 0, mascDue = null, mascDueAt = 0;
+async function mascLines() {
+  if (Date.now() - mascDueAt > 5 * 60e3) { mascDue = await api("/api/due-alert").catch(() => null); mascDueAt = Date.now(); }
+  const it = (mascDue && mascDue.items) || [], over = it.filter(t => t.left < 0), td = it.filter(t => t.left === 0);
+  const P = (pj && pj.projects) || [], nm = P.reduce((n, x) => n + (x.counts.new_mail || 0), 0), nj = P.reduce((n, x) => n + (x.counts.new_jira || 0), 0);
+  const run = Object.values(runs).filter(r => r.running), h = new Date().getHours(), mi = new Date().getMinutes(), L = [];
+  if (over.length) L.push(["late", `기한 지난 일이 ${over.length}건 있어요… '${over[0].title.slice(0, 22)}' 먼저 볼까요?`]);
+  if (td.length) L.push(["alert", `오늘까지인 일 ${td.length}건! '${td[0].title.slice(0, 22)}'`]);
+  if (nm || nj) L.push(["surprise", `새 메일 ${nm}건 · 새 Jira ${nj}건 와 있어요. 프로젝트 대응에서 N 표시를 눌러 보세요`]);
+  if (run.length) L.push(["work", `'${run[0].label || "실행"}' 열심히 하는 중이에요. 다른 일 하셔도 돼요`]);
+  if (mascLimitHi >= 70) L.push([mascLimitHi >= 90 ? "alert" : "late", `Claude 한도를 ${mascLimitHi}% 썼어요. 큰 작업은 리셋 뒤에 하는 게 좋아요`]);
+  if (h === 11 && mi >= 40 || h === 12 && mi < 10) L.push(["", "곧 점심시간이에요! 맛있는 거 드세요"]);
+  if (h >= 17 && h < 19) L.push([over.length + td.length ? "late" : "done", over.length + td.length ? "퇴근 전에 오늘 기한인 일만 확인하고 가요" : "오늘 기한인 일은 없어요. 퇴근 준비 OK!"]);
+  if (h >= 14 && h < 16) L.push(["sleep", "오후 2시… 졸릴 시간이에요. 스트레칭 한 번!"]);
+  if (!over.length && !td.length && !nm && !nj && !run.length) L.push(["done", "지금은 급한 일이 없어요. 여유롭게!"]);
+  const tips = ["왼쪽 위 로고 그림을 누르면 캐릭터 방식이 바뀌어요 (역할 분담·랜덤·한 명만)", "기한 팝업은 제목줄을 잡고 끌어서 옮길 수 있어요",
+    "프로젝트 대응 '왼쪽 표시가 가리키는 것'에서 항목을 누르면 그 줄로 바로 가요", "토큰 사용량 리포트에서 최대 사용일 막대 위에 제가 있어요",
+    "내 할 일 [새로 찾기]로 메일·Jira·업무메모에서 할 일을 다시 찾아요", "저를 누르면 한마디 해 드려요"];
+  if (L.length < 2 || Math.random() < .3) L.push(["", "💡 " + tips[Math.floor(Math.random() * tips.length)]]);  // 팁은 가끔만 (상황 한마디 우선)
+  return L;
+}
+const mascPickLine = L => L[Math.floor(Math.random() * L.length)];
+// 화면의 캐릭터를 누르면: 콩 뛰고 옆에 말풍선 3초
+document.addEventListener("click", async e => {
+  const m = e.target.closest(".masc"); if (!m || m.closest(".top .logo") || m.closest(".peek")) return;
+  m.classList.remove("hop"); void m.offsetWidth; m.classList.add("hop");
+  const [, txt] = mascPickLine(await mascLines()), r = m.getBoundingClientRect();
+  document.querySelectorAll(".mtalk").forEach(x => x.remove());
+  const b = document.createElement("div"); b.className = "mtalk"; b.textContent = txt; document.body.appendChild(b);
+  const left = Math.min(innerWidth - b.offsetWidth - 10, Math.max(10, r.left + r.width / 2 - b.offsetWidth / 2));
+  b.style.left = left + "px"; b.style.top = Math.max(8, r.top - b.offsetHeight - 8) + "px";
+  setTimeout(() => b.remove(), 3200);
+});
+// 가끔(4~8분마다) 화면 아래에서 빼꼼: 팝업이 열려 있거나 창을 안 보고 있으면 건너뜀. [오늘은 그만]으로 끌 수 있음
+function peekOff() { try { return Date.now() < +(localStorage.getItem("hub.peekOffUntil") || 0); } catch (e) { return false; } }
+async function mascPeek() {
+  setTimeout(mascPeek, (4 + Math.random() * 4) * 60e3);
+  if (peekOff() || document.hidden || document.querySelector("dialog[open]") || document.querySelector(".peek,.greet")) return;
+  if (document.documentElement.classList.contains("nomasc")) return;
+  const [st, txt] = mascPickLine(await mascLines());
+  const right = Math.random() < .5, g = document.createElement("div");
+  g.className = "peek"; g.style[right ? "right" : "left"] = (right ? 40 + Math.random() * 200 : 300 + Math.random() * 260) + "px";
+  if (right) g.style.flexDirection = "row-reverse";
+  g.innerHTML = `${masc(st, 84)}<div class="bub" ${right ? 'style="border-radius:14px 14px 4px 14px"' : ""}>${esc(txt)}<a data-peekoff="1">오늘은 그만 나오기</a></div>`;
+  document.body.appendChild(g);
+  requestAnimationFrame(() => requestAnimationFrame(() => g.classList.add("up")));
+  const bye = () => { g.classList.remove("up"); setTimeout(() => g.remove(), 600); };
+  g.addEventListener("click", e => {
+    if (e.target.closest("[data-peekoff]")) { const d = new Date(); d.setHours(24, 0, 0, 0); try { localStorage.setItem("hub.peekOffUntil", String(d.getTime())); } catch (x) {} }
+    bye();
+  });
+  setTimeout(bye, 8000);
+}
 // 업무봇을 켰을 때(창마다 한 번) 오른쪽 아래 말풍선으로 오늘 상황 인사. 7초 뒤 또는 누르면 사라짐
 async function greetDuck() {
   try { if (sessionStorage.getItem("hub.greeted")) return; sessionStorage.setItem("hub.greeted", "1"); } catch (e) {}
@@ -1870,9 +1935,9 @@ function renderPs(d) {
   const list = d.products.filter(p => !(psHideDone && p.done));
   const cell = (p, s) => {
     const c = (p.cells || {})[s.id] || {}, st = c.status || "미착수";
-    const tip = [s.label, st, c.date, c.memo, c.src === "Jira" ? "(Jira에서 채움)" : ""].filter(Boolean).join(" · ");
+    const tip = [s.label, st, c.date, c.memo, c.src === "Jira" ? "(Jira에서 채움)" : /\(자동\)$/.test(c.src || "") && c.src !== "문서이력(자동)" ? `(${c.src.replace("(자동)", "")}에서 찾은 일정)` : ""].filter(Boolean).join(" · ");
     return `<td><button type="button" class="pcell" data-psc="${esc(p.id)}" data-stage="${esc(s.id)}" title="${esc(tip)}">
-      <span class="pill st-${esc(st)}">${esc(st === "미착수" ? "–" : st)}</span>${c.date ? `<small${psLate(c, st) ? ' style="color:#C2412D;font-weight:700"' : ""}>${st !== "완료" ? "~" : ""}${esc(psMD(c.date))}${psLate(c, st) ? " 지남" : ""}</small>` : ""}${c.memo || c.link ? `<span class="dot">${c.src === "Jira" ? "J" : "✎"}</span>` : ""}</button></td>`;
+      <span class="pill st-${esc(st)}">${esc(st === "미착수" ? "–" : st)}</span>${c.date ? `<small${psLate(c, st) ? ' style="color:#C2412D;font-weight:700"' : ""}>${st !== "완료" ? "~" : ""}${esc(psMD(c.date))}${psLate(c, st) ? " 지남" : ""}</small>` : ""}${c.memo || c.link ? `<span class="dot">${c.src === "Jira" ? "J" : c.src === "메일(자동)" || c.src === "메신저(자동)" ? "✉" : "✎"}</span>` : ""}</button></td>`;
   };
   const row = (p, i) => {
     const [dn, tot] = psProgress(p), nx = psNext(p), pct = tot ? Math.round(dn / tot * 100) : 0;
@@ -1889,7 +1954,7 @@ function renderPs(d) {
   const legend = d.statuses.map(s => `<span class="pill st-${esc(s)}">${esc(s === "미착수" ? "– 미착수" : s)}</span>`).join("");
   const pr = runs["product-status/board"] || {}, prRun = pr.running && pr.prog;
   return freshBar("마지막 Jira 반영", d.jira_at, prRun ? `<div data-prog="product-status/board" style="flex:1 1 320px;min-width:240px">${progHTML(pr)}</div>`
-      : `<button class="btn primary" type="button" data-psjira="jira_fill" title="에픽 하위 문서 제목·상태로 빈칸만 채웁니다. 직접 입력한 칸은 그대로 둡니다">↻ 지금 새로 가져오기</button>`,
+      : `<button class="btn primary" type="button" data-psjira="jira_fill" title="Jira 하위 문서 상태 + 최근 30일 메일·메신저에서 말한 일정(기한·예정일)으로 채웁니다. 메일·메신저 일정이 Jira 기한보다 우선이고, 직접 입력한 칸은 더 최근 언급이 있을 때만 바뀝니다">↻ 지금 새로 가져오기</button>`,
       prRun ? "" : (d.updated ? `마지막 수정 ${esc(d.updated)} · ` : "") + "Jira 하위 문서로 빈칸만 채웁니다 (직접 입력한 칸은 그대로)")
     + `<div class="psbar">
       <button class="btn" type="button" data-psnew="1">+ 제품 추가</button>
@@ -1955,7 +2020,7 @@ function psEditCell(p, s) {
       <div class="row"><label for="ps_memo">메모</label><textarea id="ps_memo" name="memo" style="min-height:80px;font-family:inherit" placeholder="담당자, 진행 내용, 이슈 등">${esc(c.memo || "")}</textarea></div>
       <div class="row"><label for="ps_link">링크 (문서·위키·Figma·Jira 주소)</label><input type="text" id="ps_link" name="link" value="${esc(c.link || "")}" placeholder="https://">
         ${c.link ? `<div class="help"><a href="${esc(c.link)}" target="_blank" rel="noopener">링크 열기</a></div>` : ""}</div>
-      ${c.src === "Jira" ? `<div class="help">Jira에서 채운 칸입니다. 저장하면 '직접 입력'으로 바뀌어 이후 Jira 채우기가 덮어쓰지 않습니다.</div>` : ""}
+      ${c.src === "Jira" ? `<div class="help">Jira에서 채운 칸입니다. 저장하면 '직접 입력'으로 바뀌어 이후 Jira 채우기가 덮어쓰지 않습니다.</div>` : c.src === "메일(자동)" || c.src === "메신저(자동)" ? `<div class="help">${esc(c.src.replace("(자동)", ""))}에서 찾은 일정입니다 (Jira 기한보다 우선). 저장하면 '직접 입력'으로 바뀌고, 이후엔 더 최근에 말한 일정이 나올 때만 바뀝니다.</div>` : ""}
     </div>
     <div class="df"><button class="btn" type="button" data-psclear="1">비우기</button><span class="sp"></span>
       <button class="btn" type="button" data-psclose="1">취소</button><button class="btn primary" type="submit">저장</button></div></form>`);
@@ -2233,7 +2298,7 @@ $("result").addEventListener("click", async e => {
 async function loadLimits() {  // 상단 바: 계정 전체 5시간·주간 한도
   const r = await api("/api/limits").catch(() => null);
   const cards = (r && r.data && r.data.cards || []).filter(c => c.gauge);
-  const hi = Math.max(0, ...cards.map(c => Number(c.value) || 0));
+  const hi = Math.max(0, ...cards.map(c => Number(c.value) || 0)); mascLimitHi = hi;
   $("limits").innerHTML = (hi >= 70 ? `<span title="${hi >= 90 ? "한도가 거의 찼어요" : "한도를 70% 넘게 썼어요"}">${masc(hi >= 90 ? "alert" : "late", 30)}</span>` : "") + cards.map(c => {
     const v = Number(c.value) || 0, lv = v >= 90 ? "crit" : v >= 70 ? "warn" : "";
     return `<div class="lim" title="${esc(c.sub || "")}">${esc(c.label.replace(" 한도", ""))} <b>${esc(c.value)}%</b><span class="bar"><i class="${lv}" style="width:${Math.min(v, 100)}%"></i></span><span class="sub">${esc((c.sub || "").replace("리셋 ", "↻ "))}</span></div>`;
@@ -2289,6 +2354,7 @@ $("tabs").addEventListener("click", e => { const t = e.target.closest(".tab"); i
   mascApply();
   dueAlert();
   greetDuck();
+  setTimeout(mascPeek, (2 + Math.random() * 2) * 60e3);
 })();
 // ---------- 실행 직후 팝업: 기한 지난 할 일 + 며칠(내 할 일 설정 alert_days, 기본 3일) 안 남은 할 일 ----------
 // 업무봇을 켜거나 화면을 새로 고칠 때마다 뜸. [오전까지 그만 보기](낮 12시 전에만) / [오늘 그만 보기]로 닫으면 그때까지 안 뜸.
@@ -2506,7 +2572,7 @@ function pjSecNew(dd, c) {
   const it = (go, k, cls, w, txt) => `<li><button type="button" data-pjgo="${esc(go)}" title="아래 해당 줄로 이동"><span class="k${cls}">${k}</span><span class="w">${esc(w)}</span><span>${esc(txt)}</span></button></li>`;
   const lg = [nm.length || nj.length ? `<b style="color:var(--accent)">N</b> = 지난 확인 뒤 새로 온 메일 ${nm.length} · Jira ${nj.length}` : "",
     lt.length ? `<b style="color:var(--bad)">${lt.length}</b> = 기한 지남·오늘 할 일` : ""].filter(Boolean).join(" · ");
-  return `<section class="pjsec pjnewsec"><h4>${masc(nm.length || nj.length ? "surprise" : "late", 40)}왼쪽 표시가 가리키는 것<span class="lg">${lg}</span></h4><ul>
+  return `<section class="pjsec pjnewsec"><h4>🆕 왼쪽 표시가 가리키는 것<span class="lg">${lg}</span></h4><ul>
     ${nm.map(m => it("pjm-" + m.id, "새 메일", "", pjWhen(m.when), m.subject + " — " + (m.sent ? "보냄" : String(m.from || "").replace(/<[^>]+>/, "").replace(/"/g, "").trim()))).join("")}
     ${nj.map(j => it("pjj-" + j.key, "새 Jira", "", pjWhen(j.at), j.key + " " + j.summary)).join("")}
     ${lt.map(t => it("pjt-" + t.id, t.due < td ? "기한 지남" : "오늘까지", " late", pjDD(t.due), t.title)).join("")}</ul></section>`;

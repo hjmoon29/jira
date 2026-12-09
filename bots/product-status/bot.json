@@ -45,9 +45,9 @@
     },
     {
       "id": "jira_fill",
-      "label": "Jira 하위 문서로 채우기",
+      "label": "Jira·메일·메신저로 채우기",
       "hidden": true,
-      "timeout": 600,
+      "timeout": 1800,
       "progress": true,
       "progress_tab": "board"
     }
