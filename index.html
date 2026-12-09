@@ -324,7 +324,18 @@ dialog.due .dh { display: flex; gap: 12px; align-items: center; }
 .prog .pduck.roam { animation: duckroam 2.8s ease-in-out infinite alternate; }
 @keyframes duckroam { from { left: 0; transform: translateX(0); } to { left: 100%; transform: translateX(-100%); } }
 .nomasc .prog .ptrack { padding-top: 0; }
-.top .logo .masc { width: 46px !important; height: 44px !important; margin-right: -2px; }
+.top .logo .masc { width: 40px !important; height: 38px !important; margin-right: -2px; }
+.top .logo .masc.otter { width: 36px !important; height: 36px !important; margin-right: 0; }
+.logomenu { position: fixed; top: 52px; left: 18px; z-index: 50; width: 230px; padding: 12px; background: #fff; color: #1d2433; border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.25); font-size: 13px; }
+.logomenu h5 { margin: 4px 2px 8px; font-size: 12px; color: #6b7280; font-weight: 600; }
+.logomenu h5 + .lgrow { margin-bottom: 12px; }
+.logomenu .lgrow { display: flex; gap: 8px; }
+.logomenu button { cursor: pointer; border: 1.5px solid #dde3ec; background: #fff; border-radius: 10px; font: inherit; color: inherit; }
+.logomenu .lgrow button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; }
+.logomenu .lgrow img { width: 40px; height: 40px; object-fit: contain; }
+.logomenu button.mm { display: block; width: 100%; text-align: left; padding: 7px 10px; margin-top: 5px; }
+.logomenu button.on { border-color: #1F6FD1; background: #EAF2FD; font-weight: 600; }
 .top .logo .masc img { filter: drop-shadow(0 0 1px rgba(255,255,255,.9)) drop-shadow(0 1px 3px rgba(0,0,0,.35)) saturate(1.1); }
 .top .logo .masc:hover img { transform: scale(1.06); transition: transform .15s; }  /* 웃는 오리 얼굴 확대 그림 + 얇은 흰 윤곽으로 남색 바탕에서도 또렷하게 */
 /* 결과 카드: 실행이 끝나면 오리가 잠깐 튀어나와 성공/실패를 알림 */
@@ -714,7 +725,7 @@ body.pjmode main { max-width: none !important; }
 </head>
 <body>
 <header class="top">
-  <div class="logo"><span class="masc" style="width:36px;height:34px;cursor:pointer" title="누르면 캐릭터 방식 바꾸기 (역할 분담 · 랜덤 · 오리만 · 돼지만)" onclick="mascCycle()"><img src="/mascot-face.png" alt="" draggable="false" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='/mascot.png'}else this.parentNode.remove()"></span><i class="nomascl">IoT</i>IoT업무봇(Beta)<small>IoT기획 반복 업무를 한 곳에서</small></div>
+  <div class="logo"><span class="masc" style="width:36px;height:34px;cursor:pointer" title="누르면 로고 캐릭터(오리·해달)와 캐릭터 방식 고르기" onclick="logoMenu(event)"><img src="/mascot.png" alt="" draggable="false" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='/mascot.png'}else this.parentNode.remove()"></span><i class="nomascl">IoT</i>IoT업무봇(Beta)<small>IoT기획 반복 업무를 한 곳에서</small></div>
   <nav class="modesw" id="modesw" role="tablist" aria-label="화면 전환">
     <button type="button" role="tab" data-mode="pj" aria-selected="false">🗂️ 프로젝트 대응</button>
     <button type="button" role="tab" data-mode="tools" aria-selected="false">🧰 업무 도구</button></nav>
@@ -1616,8 +1627,27 @@ function mascSrc(st, key) {
   return pig ? "/mascot-pig.png" : "/mascot.png";
 }
 function mascApply() {  // 로고·실행 버튼(CSS) 그림을 지금 방식에 맞춤
-  const lg = document.querySelector(".top .logo .masc img"); if (lg) lg.src = mascMode === "pig" ? "/mascot-pig.png" : "/mascot-face.png";  // 상단 로고는 웃는 오리
+  const lg = document.querySelector(".top .logo .masc img"); if (lg) { lg.src = logoChar === "otter" ? "/mascot-otter.png" : "/mascot.png"; lg.parentNode.classList.toggle("otter", logoChar === "otter"); }  // 좌측 상단 로고: 오리(기본) 또는 해달 얼굴
   document.documentElement.style.setProperty("--mascwork", `url(${mascSrc("work", "gobtn")})`);
+}
+let logoChar = "duck"; try { logoChar = localStorage.getItem("hub.logoChar") || "duck"; } catch (e) {}
+// 로고를 누르면 작은 메뉴: 로고 캐릭터(오리·해달) + 캐릭터 방식
+function logoMenu(ev) {
+  ev.stopPropagation();
+  let m = document.querySelector(".logomenu"); if (m) { m.remove(); return; }
+  m = document.createElement("div"); m.className = "logomenu";
+  const LG = [["duck", "오리", "/mascot.png"], ["otter", "해달", "/mascot-otter.png"]];
+  m.innerHTML = `<h5>로고 캐릭터</h5><div class="lgrow">${LG.map(([k, n, src]) => `<button data-lg="${k}" class="${logoChar === k ? "on" : ""}"><img src="${src}" alt="">${n}</button>`).join("")}</div>`
+    + `<h5>화면 곳곳의 캐릭터</h5>${MASC_MODES.map(([k, n]) => `<button data-mm="${k}" class="mm ${mascMode === k ? "on" : ""}">${n}</button>`).join("")}`;
+  document.body.appendChild(m);
+  m.addEventListener("click", e => {
+    e.stopPropagation(); const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.lg) { logoChar = b.dataset.lg; try { localStorage.setItem("hub.logoChar", logoChar); } catch (x) {} }
+    if (b.dataset.mm) { mascMode = b.dataset.mm; try { localStorage.setItem("hub.mascMode", mascMode); } catch (x) {} for (const k in mascPick) delete mascPick[k];
+      duckToast(true, "캐릭터 방식을 바꿨어요 — 새로 고치면 화면 전체에 반영", mascMode === "pig" ? "done" : ""); }
+    mascApply(); m.querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.lg ? x.dataset.lg === logoChar : x.dataset.mm === mascMode));
+  });
+  setTimeout(() => document.addEventListener("click", () => m.remove(), { once: true }), 0);
 }
 function mascCycle() {
   const i = MASC_MODES.findIndex(m => m[0] === mascMode), nx = MASC_MODES[(i + 1) % MASC_MODES.length];
