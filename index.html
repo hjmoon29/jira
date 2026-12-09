@@ -332,9 +332,17 @@ dialog.due .dh { display: flex; gap: 12px; align-items: center; }
 .top .logo .masc.otter { width: 36px !important; height: 36px !important; margin-right: 0; }
 /* ---------- 쉬어가기 게임 (왼쪽 메뉴 '쉬어가기'에서 열면 본문 전체가 게임) ---------- */
 #gamecard { display: none; }
-body.gamemode:not(.pjmode) main > :not(#gamecard):not(dialog):not(.head) { display: none !important; }
+body.gamemode:not(.pjmode) main > :not(#gamecard):not(#runcard):not(dialog):not(.head) { display: none !important; }
+#runcard { display: none; }
+body.gamemode:not(.pjmode)[data-game=run] #runcard { display: block; max-width: 760px; }
+body.gamemode[data-game=run] #gamecard { display: none !important; }
 body.gamemode:not(.pjmode) main .head > :not(.crumb) { display: none; }
-body.gamemode:not(.pjmode) #gamecard { display: block; max-width: 680px; }
+body.gamemode:not(.pjmode)[data-game=tap] #gamecard { display: block; max-width: 680px; }
+.runwrap { position: relative; margin-top: 12px; border-radius: 14px; overflow: hidden; border: 1px solid #DCE5F2; background: #F5F9FF; }
+#runcv { display: block; width: 100%; height: auto; cursor: pointer; touch-action: manipulation; }
+.runover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  background: rgba(245,249,255,.82); text-align: center; font-size: 14px; }
+.runover[hidden] { display: none; } .runover b { font-size: 18px; color: #1B1F24; }
 .gamecard .gh { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .gamecard .gh h2 { margin: 0; } .gamecard .gh h2 small { margin-left: 10px; font-weight: 400; font-size: 12.5px; opacity: .7; }
 .gbar { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin: 14px 0 12px; font-size: 14px; }
@@ -402,7 +410,14 @@ body.gamemode:not(.pjmode) #gamecard { display: block; max-width: 680px; }
 .peek.up { bottom: 14px; }
 .peek .bub { margin-bottom: 64px; max-width: 260px; padding: 9px 13px; background: #fff; border: 1px solid var(--line, #d9dee7); border-radius: 14px 14px 14px 4px;
   box-shadow: 0 6px 20px rgba(11,42,91,.15); font-size: 13px; line-height: 1.5; color: #1B1F24; }
-.peek .bub a { display: block; margin-top: 4px; font-size: 11.5px; color: var(--muted); cursor: pointer; text-decoration: underline; }
+.peek .bub a { display: block; margin-top: 6px; font-size: 11.5px; color: var(--muted); cursor: pointer; text-decoration: underline; }
+.peek .bub { max-width: 300px; padding-right: 30px; }
+.peek .pkx { position: absolute; top: 4px; right: 6px; width: 22px; height: 22px; border: 0; border-radius: 50%; background: none; color: #6B7280; font-size: 17px; line-height: 1; cursor: pointer; }
+.peek .pkx:hover { background: #EEF2F7; color: #111827; }
+.peek .pkacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.peek .pkb { padding: 5px 11px; border-radius: 999px; border: 1.5px solid #1F6FD1; background: #1F6FD1; color: #fff; font: 600 12.5px/1.3 inherit; font-family: inherit; cursor: pointer; }
+.peek .pkb:hover { background: #185DB3; }
+.peek .pkb.ghost { background: #fff; color: #1F6FD1; } .peek .pkb.ghost:hover { background: #EEF4FD; }
 .peek .masc { cursor: pointer; }
 /* 오른쪽 아래 '웃는 오리 깨우기' 버튼: 졸고 있는 작은 오리, 누르면 바로 튀어나와 한마디 */
 #wakebtn { position: fixed; right: 16px; bottom: 16px; z-index: 44; width: 46px; height: 46px; padding: 4px; border-radius: 50%; cursor: pointer;
@@ -746,6 +761,12 @@ body.pjmode main { max-width: none !important; }
 .pjtopr { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; justify-content: flex-end; flex: 0 1 auto; }
 .pjacts { display: flex; gap: 2px; }
 .pjprog { flex: 1 1 360px; min-width: 260px; }
+.pjrunbar { position: sticky; left: 12px; box-sizing: border-box; width: min(880px, calc(100vw - 340px)); max-width: 100%;  /* 넓은 표 때문에 늘어나지 않게: 돼지가 화면 안에서 걷도록 */
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 0 0 14px; padding: 12px 16px; border: 1.5px solid #C9DCF7;
+  border-radius: 12px; background: #F4F8FE; }
+.pjrunbar > b { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--brand); white-space: nowrap; }
+.pjsbtn.pjrunning { display: flex; align-items: center; justify-content: center; gap: 6px; opacity: 1; cursor: progress; background: #F4F8FE; color: var(--brand);
+  border-color: #C9DCF7; font-weight: 700; }
 .pjlast { flex-basis: 100%; text-align: right; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
 .pjlast b { color: var(--fg); }
 .pjlast.stale b { color: var(--bad); }
@@ -772,7 +793,7 @@ body.pjmode main { max-width: none !important; }
 .pjatt.saved .muted { color: var(--ok); }
 .app.mini .pjauto { display: none; }
 </style>
-<script>try { document.documentElement.dataset.top = localStorage.getItem("hub.topColor") || "navy"; } catch (e) {}</script>
+<script>try { document.documentElement.dataset.top = localStorage.getItem("hub.topColor") || "light"; } catch (e) {}</script>
 <style>
 /* ---------- 상단 바 색 안 (로고 메뉴에서 고름, html[data-top]) — 튀지 않는 색 위주 ---------- */
 html[data-top=slate] .top { background: linear-gradient(90deg, #36404D, #4A5666); }
@@ -825,8 +846,14 @@ html[data-top=light] .lim .bar i { background: #2FA66A; } html[data-top=light] .
     <dialog class="ps due" id="duedlg" aria-labelledby="duedlgt"></dialog>
     <dialog class="ps" id="pjdlg" aria-labelledby="pjdlgt" style="width:min(640px,94vw)"></dialog>
     <section class="card" id="histcard"><h2>최근 실행<small id="histn"></small></h2><div class="hist" id="hist" tabindex="0" aria-label="최근 실행 목록"></div></section>
+    <section class="card gamecard" id="runcard">
+      <div class="gh"><h2>쉬어가기 · 돼지 달리기<small>스페이스 · ↑ · 화면 클릭으로 점프! 길게 누르면 더 높이</small></h2></div>
+      <div class="gbar"><span>점수 <b id="rscore">0</b></span><span>최고 <b id="rbest">0</b></span><span class="glegend">서류 더미 · 커피 · 택배 상자를 피하세요</span></div>
+      <div class="runwrap"><canvas id="runcv" width="760" height="240"></canvas>
+        <div class="runover" id="runover"><b id="runtitle">돼지 달리기</b><span id="runsub">장애물이 점점 빨라져요</span><button type="button" class="btn primary" id="rstart">시작</button></div></div>
+    </section>
     <section class="card gamecard" id="gamecard">
-      <div class="gh"><h2>🎮 쉬어가기 · 톡톡 잡기<small>30초 동안 올라오는 캐릭터를 눌러요. 돼지는 누르면 감점!</small></h2>
+      <div class="gh"><h2>쉬어가기 · 톡톡 잡기<small>30초 동안 올라오는 캐릭터를 눌러요. 돼지는 누르면 감점!</small></h2>
 </div>
       <div class="gbody" id="gbody">
         <div class="gbar"><span>점수 <b id="gscore">0</b></span><span>남은 시간 <b id="gtime">30</b>초</span><span>최고 <b id="gbest">0</b></span>
@@ -891,6 +918,8 @@ const ICON_PATHS = {
   "meeting-room": '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 15h3M13 15h3"/>',
   "healthcare": '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M8 12h2l1-2 2 4 1-2h2"/>',
   "sync": '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/>',
+  "game-run": '<path d="M3 20h18"/><path d="M9 20v-6M17 20v-6"/><path d="M7.5 14h11"/><path d="M3 8h5M2 11h4"/><circle cx="12" cy="6.5" r="2.5"/>',
+  "game-tap": '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2"/>',
   "tc-writer": '<path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 15h9"/>'
 };
 const icon = b => ICON_PATHS[b.id]
@@ -910,7 +939,7 @@ async function loadBadges() {
 function renderBots() {
   const tip = b => b.tagline || (b.actions || []).filter(a => !a.hidden).map(a => a.label).join(" · ");
   const btn = b => `<button class="bot" data-id="${esc(b.id)}" aria-current="${!window.gameView && !!bot && bot.id === b.id}" title="${esc(b.name + " — " + tip(b))}" aria-label="${esc(b.name)}">
-    <span class="ic">${icon(b)}</span><span><b>${esc(b.name)}${isBusy(b.id) ? masc("work", 18).replace('class="masc"', 'class="masc runduck" title="실행 중"') : ""}</b><span>${esc(tip(b))}</span></span>${badge(b)}</button>`;
+    <span class="ic">${icon(b)}</span><span><b>${esc(b.name)}${isBusy(b.id) ? masc("work", 18).replace(/class="masc( sm)?"/, 'class="masc$1 runduck" title="실행 중"') : ""}</b><span>${esc(tip(b))}</span></span>${badge(b)}</button>`;
   // bot.json 의 group 으로 묶는다 (순서는 order 순으로 처음 나온 묶음 순). group "system"(동기화 등)은 맨 아래에 따로
   const groups = new Map();
   bots.filter(b => b.group !== "system" && b.id !== "projects" && b.id !== "product-status").forEach(b => { const g = b.group || "기타"; groups.has(g) || groups.set(g, []); groups.get(g).push(b); });
@@ -918,8 +947,10 @@ function renderBots() {
     return `<div class="grp" role="group" aria-label="${esc(g)}">
       <h3>${esc(g)}</h3>${list.map(btn).join("")}</div>`;
   }).join("") + `<div class="grp" role="group" aria-label="쉬어가기"><h3>쉬어가기</h3>
-    <button class="bot" data-game="1" aria-current="${!!window.gameView}" title="톡톡 잡기 — 30초 캐릭터 잡기 게임" aria-label="톡톡 잡기">
-    <span class="ic">🎮</span><span><b>톡톡 잡기</b><span>지루할 때 30초 캐릭터 잡기</span></span></button></div>`;
+    <button class="bot" data-game="run" aria-current="${window.gameView === "run"}" title="돼지 달리기 — 장애물을 점프로 피하기" aria-label="돼지 달리기">
+    <span class="ic">${icon({ id: "game-run" })}</span><span><b>돼지 달리기</b><span>달리면서 장애물 점프로 피하기</span></span></button>
+    <button class="bot" data-game="tap" aria-current="${window.gameView === "tap"}" title="톡톡 잡기 — 30초 캐릭터 잡기 게임" aria-label="톡톡 잡기">
+    <span class="ic">${icon({ id: "game-tap" })}</span><span><b>톡톡 잡기</b><span>지루할 때 30초 캐릭터 잡기</span></span></button></div>`;
   $("botsys").innerHTML = bots.filter(b => b.group === "system").map(btn).join("");
 }
 function selectBot(id, actId) {
@@ -1727,10 +1758,10 @@ function logoMenu(ev) {
   let m = document.querySelector(".logomenu"); if (m) { m.remove(); return; }
   m = document.createElement("div"); m.className = "logomenu";
   const LG = [["duck", "오리", "/mascot.png"], ["otter", "해달", "/mascot-otter.png?v=3"]];
-  const TOPC = [["navy", "남색(기존)", "linear-gradient(90deg,#072B66,#0B3D91)"], ["slate", "슬레이트", "linear-gradient(90deg,#36404D,#4A5666)"],
+  const TOPC = [["navy", "남색", "linear-gradient(90deg,#072B66,#0B3D91)"], ["slate", "슬레이트", "linear-gradient(90deg,#36404D,#4A5666)"],
     ["charcoal", "차콜", "linear-gradient(90deg,#26292F,#363A42)"], ["sage", "세이지", "linear-gradient(90deg,#3A4A45,#4D5F58)"],
-    ["mist", "블루그레이", "linear-gradient(90deg,#4E5D73,#66768C)"], ["light", "밝은 흰색", "#FBFCFD"]];
-  const curTop = document.documentElement.dataset.top || "navy";
+    ["mist", "블루그레이", "linear-gradient(90deg,#4E5D73,#66768C)"], ["light", "밝은 흰색(기본)", "#FBFCFD"]];
+  const curTop = document.documentElement.dataset.top || "light";
   m.innerHTML = `<h5>로고 캐릭터</h5><div class="lgrow">${LG.map(([k, n, src]) => `<button data-lg="${k}" class="${logoChar === k ? "on" : ""}"><img src="${src}" alt="">${n}</button>`).join("")}</div>`
     + `<h5>상단 바 색</h5><div class="toprow">${TOPC.map(([k, n, bg]) => `<button data-top="${k}" class="${curTop === k ? "on" : ""}"><i style="background:${bg}"></i>${n}</button>`).join("")}</div>`
     + `<h5>화면 곳곳의 캐릭터</h5>${MASC_MODES.map(([k, n]) => `<button data-mm="${k}" class="mm ${mascMode === k ? "on" : ""}">${n}</button>`).join("")}`;
@@ -1797,11 +1828,111 @@ function gameEnd() {
   if (typeof duckToast === "function") duckToast(true, sc > best ? `새 최고 기록 ${sc}점!` : `톡톡 잡기 ${sc}점`, "done");
 }
 var gameView = false;
-function openGame() {  // 왼쪽 메뉴 '쉬어가기 > 톡톡 잡기': 본문을 게임 화면으로
-  gameView = true; document.body.classList.add("gamemode"); gameInit(); renderBots();
+function openGame(which) {  // 왼쪽 메뉴 '쉬어가기': 본문을 게임 화면으로 (run = 돼지 달리기, tap = 톡톡 잡기)
+  which = which === "run" ? "run" : "tap";
+  if (gameView && gameView !== which) { gameStop(true); runStop(); }
+  gameView = which; document.body.classList.add("gamemode"); document.body.dataset.game = which;
+  if (which === "tap") gameInit(); else runInit(); renderBots();
   $("crumb").innerHTML = "IoT업무봇(Beta) › <b>쉬어가기</b>"; window.scrollTo({ top: 0 });
 }
-function closeGame() { gameView = false; document.body.classList.remove("gamemode"); gameStop(true); }
+// ---------- 쉬어가기 · 돼지 달리기 (달리면서 장애물 점프) ----------
+const run = { on: false, raf: 0, img: null };
+function runBest() { try { return +localStorage.getItem("hub.runBest") || 0; } catch (e) { return 0; } }
+function runInit() {
+  if (!run.img) { run.img = new Image(); run.img.src = "/mascot-pig.png"; run.img.onload = () => runDraw(); }
+  $("rbest").textContent = runBest(); runReset(); runDraw();
+}
+function runReset() {
+  Object.assign(run, { y: 0, vy: 0, hold: false, obs: [], t: 0, speed: 5.2, score: 0, next: 60, clouds: [[120, 40], [420, 70], [650, 30]], ground: 0, over: false });
+  $("rscore").textContent = 0;
+}
+const RUN_W = 760, RUN_H = 240, RUN_G = 200, PIG_X = 70, PIG_H = 58;
+function runStart() {
+  runReset(); run.on = true; $("runover").hidden = true; cancelAnimationFrame(run.raf);
+  let last = performance.now();
+  const step = now => {
+    if (!run.on) return;
+    const dt = Math.min(2, (now - last) / 16.67); last = now;
+    if (!document.hidden) runTick(dt);
+    runDraw(); run.raf = requestAnimationFrame(step);
+  };
+  run.raf = requestAnimationFrame(step);
+}
+function runStop() { run.on = false; cancelAnimationFrame(run.raf); }
+function runJump(down) {
+  if (gameView !== "run") return;
+  if (!run.on) { if (down) runStart(); return; }
+  run.hold = down;
+  if (down && run.y <= 0.5) run.vy = 11.2;
+}
+function runTick(dt) {
+  run.t += dt; run.speed = Math.min(13, 5.2 + run.t / 600); run.score += dt * run.speed / 10;
+  // 점프: 누르고 있으면 중력이 약해져 더 높이
+  run.vy -= (run.hold && run.vy > 0 ? 0.42 : 0.85) * dt; run.y = Math.max(0, run.y + run.vy * dt); if (run.y === 0) run.vy = 0;
+  run.ground = (run.ground + run.speed * dt) % 40;
+  run.clouds.forEach(c => { c[0] -= run.speed * .25 * dt; if (c[0] < -80) { c[0] = RUN_W + Math.random() * 120; c[1] = 20 + Math.random() * 60; } });
+  run.next -= dt;
+  if (run.next <= 0) {
+    const k = ["paper", "cup", "box", "paper2"][Math.random() * 4 | 0];
+    const sz = { paper: [30, 34], paper2: [34, 52], cup: [24, 32], box: [42, 38] }[k];
+    run.obs.push({ k, x: RUN_W + 10, w: sz[0], h: sz[1] });
+    if (run.t > 900 && Math.random() < .25) run.obs.push({ k: "cup", x: RUN_W + 10 + sz[0] + 6, w: 24, h: 32 });  // 나중엔 두 개 연달아
+    run.next = (70 + Math.random() * 70) * (7 / run.speed) + 18;
+  }
+  run.obs.forEach(o => o.x -= run.speed * dt); run.obs = run.obs.filter(o => o.x + o.w > -10);
+  // 충돌 (그림보다 조금 작게 봐서 억울하지 않게)
+  const px = PIG_X + 12, pw = 30, py = RUN_G - run.y - PIG_H + 10, ph = PIG_H - 12;
+  if (run.obs.some(o => px < o.x + o.w - 4 && px + pw > o.x + 4 && py + ph > RUN_G - o.h + 4)) runOver();
+  $("rscore").textContent = Math.floor(run.score);
+}
+function runOver() {
+  runStop(); run.over = true; const sc = Math.floor(run.score), best = runBest();
+  if (sc > best) { try { localStorage.setItem("hub.runBest", String(sc)); } catch (e) {} $("rbest").textContent = sc; }
+  $("runtitle").textContent = sc > best ? `🎉 새 최고 기록 ${sc}점!` : `${sc}점! (최고 ${best}점)`;
+  $("runsub").textContent = "부딪혔어요. 다시 달려 볼까요?"; $("rstart").textContent = "다시 하기"; $("runover").hidden = false;
+}
+function runDraw() {
+  const cv = $("runcv"); if (!cv) return; const c = cv.getContext("2d");
+  c.clearRect(0, 0, RUN_W, RUN_H);
+  const sky = c.createLinearGradient(0, 0, 0, RUN_G); sky.addColorStop(0, "#EAF3FF"); sky.addColorStop(1, "#F8FBFF"); c.fillStyle = sky; c.fillRect(0, 0, RUN_W, RUN_G);
+  c.fillStyle = "#fff"; (run.clouds || []).forEach(([x, y]) => { c.beginPath(); c.ellipse(x, y, 34, 11, 0, 0, 7); c.ellipse(x + 20, y - 7, 20, 10, 0, 0, 7); c.fill(); });
+  c.fillStyle = "#DDE8F6"; c.fillRect(0, RUN_G, RUN_W, RUN_H - RUN_G);
+  c.strokeStyle = "#9FB6D6"; c.lineWidth = 2; c.beginPath(); c.moveTo(0, RUN_G); c.lineTo(RUN_W, RUN_G); c.stroke();
+  c.strokeStyle = "#C3D3EA"; c.lineWidth = 2; for (let x = -run.ground; x < RUN_W; x += 40) { c.beginPath(); c.moveTo(x, RUN_G + 14); c.lineTo(x + 14, RUN_G + 14); c.stroke(); }
+  (run.obs || []).forEach(o => runObs(c, o));
+  // 돼지(사용자 그림 그대로): 달릴 때 통통 튐
+  if (run.img && run.img.complete && run.img.naturalWidth) {
+    const w = PIG_H * run.img.naturalWidth / run.img.naturalHeight, bob = run.on && run.y === 0 ? Math.abs(Math.sin(run.t / 3)) * 3 : 0;
+    c.fillStyle = "rgba(60,80,110,.15)"; c.beginPath(); c.ellipse(PIG_X + w / 2, RUN_G + 3, Math.max(8, w / 2 - run.y / 6), 4, 0, 0, 7); c.fill();
+    c.drawImage(run.img, PIG_X, RUN_G - PIG_H - run.y - bob, w, PIG_H);
+  }
+}
+function runObs(c, o) {  // 장애물: 직접 그린 단순한 사무실 물건
+  const x = o.x, b = RUN_G;
+  if (o.k === "paper" || o.k === "paper2") {
+    const n = Math.round(o.h / 9);
+    for (let i = 0; i < n; i++) { c.fillStyle = i % 2 ? "#FFFFFF" : "#F1F4F8"; c.strokeStyle = "#8FA3BF"; c.lineWidth = 1.5;
+      const dx = (i % 3 - 1) * 2; c.fillRect(x + dx, b - (i + 1) * 9, o.w, 8); c.strokeRect(x + dx + .5, b - (i + 1) * 9 + .5, o.w - 1, 7); }
+    c.fillStyle = "#E5484D"; c.fillRect(x + o.w - 8, b - n * 9 - 6, 5, 8);  // 빨간 포스트잇
+  } else if (o.k === "cup") {
+    c.fillStyle = "#fff"; c.strokeStyle = "#7A5A3A"; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(x, b - o.h); c.lineTo(x + o.w, b - o.h); c.lineTo(x + o.w - 4, b); c.lineTo(x + 4, b); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = "#A9744A"; c.fillRect(x + 3, b - o.h + 10, o.w - 6, 9);
+    c.strokeStyle = "#B8C4D3"; c.beginPath(); c.moveTo(x + 8, b - o.h - 4); c.quadraticCurveTo(x + 12, b - o.h - 12, x + 9, b - o.h - 18); c.stroke();
+  } else {
+    c.fillStyle = "#D9A86C"; c.strokeStyle = "#9C7040"; c.lineWidth = 2; c.fillRect(x, b - o.h, o.w, o.h); c.strokeRect(x + 1, b - o.h + 1, o.w - 2, o.h - 2);
+    c.fillStyle = "#C7934F"; c.fillRect(x + o.w / 2 - 4, b - o.h, 8, o.h);
+  }
+}
+document.addEventListener("keydown", e => {
+  if (gameView !== "run" || e.repeat) return; if (e.target.closest && e.target.closest("input,textarea,select,[contenteditable]")) return;
+  if (e.code === "Space" || e.code === "ArrowUp") { e.preventDefault(); runJump(true); }
+});
+document.addEventListener("keyup", e => { if (gameView === "run" && (e.code === "Space" || e.code === "ArrowUp")) runJump(false); });
+document.addEventListener("pointerdown", e => { if (e.target.id === "runcv") { e.preventDefault(); runJump(true); } });
+document.addEventListener("pointerup", () => { if (gameView === "run") runJump(false); });
+document.addEventListener("click", e => { if (e.target.id === "rstart") runStart(); });
+function closeGame() { gameView = false; document.body.classList.remove("gamemode"); delete document.body.dataset.game; gameStop(true); runStop(); }
 document.addEventListener("click", e => { if (e.target.id === "gstart") game.on ? gameStop() : gameStart(); });
 function mascCycle() {
   const i = MASC_MODES.findIndex(m => m[0] === mascMode), nx = MASC_MODES[(i + 1) % MASC_MODES.length];
@@ -1843,19 +1974,20 @@ async function mascLines() {
   const it = (mascDue && mascDue.items) || [], over = it.filter(t => t.left < 0), td = it.filter(t => t.left === 0);
   const P = (pj && pj.projects) || [], nm = P.reduce((n, x) => n + (x.counts.new_mail || 0), 0), nj = P.reduce((n, x) => n + (x.counts.new_jira || 0), 0);
   const run = Object.values(runs).filter(r => r.running), h = new Date().getHours(), mi = new Date().getMinutes(), L = [];
-  if (over.length) L.push(["late", `기한 지난 일이 ${over.length}건 있어요… '${over[0].title.slice(0, 22)}' 먼저 볼까요?`]);
-  if (td.length) L.push(["alert", `오늘까지인 일 ${td.length}건! '${td[0].title.slice(0, 22)}'`]);
-  if (nm || nj) L.push(["surprise", `새 메일 ${nm}건 · 새 Jira ${nj}건 와 있어요. 프로젝트 대응에서 N 표시를 눌러 보세요`]);
-  if (run.length) L.push(["work", `'${run[0].label || "실행"}' 열심히 하는 중이에요. 다른 일 하셔도 돼요`]);
-  if (mascLimitHi >= 70) L.push([mascLimitHi >= 90 ? "alert" : "late", `Claude 한도를 ${mascLimitHi}% 썼어요. 큰 작업은 리셋 뒤에 하는 게 좋아요`]);
-  if (h === 11 && mi >= 40 || h === 12 && mi < 10) L.push(["", "곧 점심시간이에요! 맛있는 거 드세요"]);
-  if (h >= 17 && h < 19) L.push([over.length + td.length ? "late" : "done", over.length + td.length ? "퇴근 전에 오늘 기한인 일만 확인하고 가요" : "오늘 기한인 일은 없어요. 퇴근 준비 OK!"]);
-  if (h >= 14 && h < 16) L.push(["sleep", "오후 2시… 졸릴 시간이에요. 스트레칭 한 번!"]);
-  if (!over.length && !td.length && !nm && !nj && !run.length) L.push(["done", "지금은 급한 일이 없어요. 여유롭게!"]);
+  const runKey = Object.keys(runs).find(k => runs[k].running);
+  if (over.length) L.push(["late", `기한 지난 일이 ${over.length}건 있어요… '${over[0].title.slice(0, 22)}' 먼저 볼까요?`, [["기한 목록 보기", "due"], ["내 할 일 열기", "mytasks"]]]);
+  if (td.length) L.push(["alert", `오늘까지인 일 ${td.length}건! '${td[0].title.slice(0, 22)}'`, [["기한 목록 보기", "due"], ["내 할 일 열기", "mytasks"]]]);
+  if (nm || nj) L.push(["surprise", `${[nm ? `새 메일 ${nm}건` : "", nj ? `새 Jira ${nj}건` : ""].filter(Boolean).join(" · ")} 와 있어요. 프로젝트 대응에서 N 표시를 눌러 보세요`, [["프로젝트 대응 열기", "pj"]]]);
+  if (run.length) L.push(["work", `'${run[0].label || "실행"}' 열심히 하는 중이에요. 다른 일 하셔도 돼요`, [["진행 화면 보기", "run:" + runKey]]]);
+  if (mascLimitHi >= 70) L.push([mascLimitHi >= 90 ? "alert" : "late", `Claude 한도를 ${mascLimitHi}% 썼어요. 큰 작업은 리셋 뒤에 하는 게 좋아요`, [["토큰 사용량 보기", "token"]]]);
+  if (h === 11 && mi >= 40 || h === 12 && mi < 10) L.push(["", "곧 점심시간이에요! 맛있는 거 드세요", [["10분 뒤에 다시 알려줘", "snooze10"]]]);
+  if (h >= 17 && h < 19) L.push([over.length + td.length ? "late" : "done", over.length + td.length ? "퇴근 전에 오늘 기한인 일만 확인하고 가요" : "오늘 기한인 일은 없어요. 퇴근 준비 OK!", over.length + td.length ? [["기한 목록 보기", "due"]] : [["오늘은 그만 나오기", "off"]]]);
+  if (h >= 14 && h < 16) L.push(["sleep", "오후 2시… 졸릴 시간이에요. 스트레칭 한 번!", [["톡톡 잡기 한 판", "game"]]]);
+  if (!over.length && !td.length && !nm && !nj && !run.length) L.push(["done", "지금은 급한 일이 없어요. 여유롭게!", [["톡톡 잡기 한 판", "game"], ["내 할 일 열기", "mytasks"]]]);
   const tips = ["왼쪽 위 로고 그림을 누르면 캐릭터 방식이 바뀌어요 (역할 분담·랜덤·한 명만)", "기한 팝업은 제목줄을 잡고 끌어서 옮길 수 있어요",
     "프로젝트 대응 '왼쪽 표시가 가리키는 것'에서 항목을 누르면 그 줄로 바로 가요", "토큰 사용량 리포트에서 최대 사용일 막대 위에 제가 있어요",
     "내 할 일 [새로 찾기]로 메일·Jira·업무메모에서 할 일을 다시 찾아요", "저를 누르면 한마디 해 드려요"];
-  if (L.length < 2 || Math.random() < .3) L.push(["", "💡 " + tips[Math.floor(Math.random() * tips.length)]]);  // 팁은 가끔만 (상황 한마디 우선)
+  if (L.length < 2 || Math.random() < .3) L.push(["", "💡 " + tips[Math.floor(Math.random() * tips.length)], [["알겠어요", "close"]]]);  // 팁은 가끔만 (상황 한마디 우선)
   return L;
 }
 const mascPickLine = L => L[Math.floor(Math.random() * L.length)];
@@ -1878,27 +2010,45 @@ function mascSmile(st, size, always) {
   return h.replace(/src="[^"]*"/, 'src="/mascot-smile.png"');
 }
 // 깨웠을 때(강제 호출) 하는 아무 말
-const WAKE_LINES = ["불렀어요? 🙂", "앗, 졸고 있었는데 들켰네요!", "저 여기 있어요~", "잠깐 기지개 좀 켜고요… 으쌰!", "무슨 일이에요? 같이 봐요!",
-  "물 한 잔 마시고 하는 건 어때요?", "오늘도 잘하고 있어요 👍", "심심하면 왼쪽 '톡톡 잡기' 한 판?", "어깨 한 번 쭉 펴 볼까요?", "헤헤, 또 불러 주세요!"];
+const WAKE_LINES = [["불렀어요? 🙂", [["내 할 일 열기", "mytasks"], ["프로젝트 대응 열기", "pj"]]], ["앗, 졸고 있었는데 들켰네요!", [["다른 얘기 해줘", "again"]]],
+  ["저 여기 있어요~", [["다른 얘기 해줘", "again"]]], ["잠깐 기지개 좀 켜고요… 으쌰!", [["같이 기지개! 🙆", "close"]]], ["무슨 일이에요? 같이 봐요!", [["기한 목록 보기", "due"], ["내 할 일 열기", "mytasks"]]],
+  ["물 한 잔 마시고 하는 건 어때요?", [["마시고 올게요 💧", "close"]]], ["오늘도 잘하고 있어요 👍", [["고마워요!", "close"]]],
+  ["심심하면 왼쪽 '톡톡 잡기' 한 판?", [["톡톡 잡기 한 판", "game"]]], ["어깨 한 번 쭉 펴 볼까요?", [["폈어요!", "close"]]], ["헤헤, 또 불러 주세요!", [["다른 얘기 해줘", "again"]]]];
+// 말풍선 버튼 동작
+function peekAct(a) {
+  if (a === "due") return dueAlert(true);
+  if (a === "mytasks") { if (pjMode()) setMode("tools"); return selectBot("my-tasks"); }
+  if (a === "pj") return setMode("pj");
+  if (a === "token") { if (pjMode()) setMode("tools"); return selectBot("daily-summary"); }
+  if (a === "game") { if (pjMode()) setMode("tools"); return openGame(Math.random() < .5 ? "run" : "tap"); }
+  if (a === "again") return setTimeout(() => mascPeek(true), 650);
+  if (a === "snooze10") return setTimeout(() => mascPeek(true), 10 * 60e3);
+  if (a === "off") { const d = new Date(); d.setHours(24, 0, 0, 0); try { localStorage.setItem("hub.peekOffUntil", String(d.getTime())); } catch (x) {} return; }
+  if (a.startsWith("run:")) { const [b, ac] = a.slice(4).split("/"); if (b === "projects") return setMode("pj"); if (pjMode()) setMode("tools"); return selectBot(b, ac); }
+}
 async function mascPeek(force) {
   if (!force) setTimeout(mascPeek, (4 + Math.random() * 4) * 60e3);
   if (!force && (peekOff() || document.hidden || document.querySelector("dialog[open]") || document.querySelector(".peek,.greet"))) return;
   if (document.documentElement.classList.contains("nomasc")) return;
   if (force) document.querySelectorAll(".peek,.greet").forEach(e => e.remove());
-  let [st, txt] = mascPickLine(await mascLines());
-  if (force && Math.random() < .55) [st, txt] = ["", WAKE_LINES[Math.random() * WAKE_LINES.length | 0]];
+  let [st, txt, acts] = mascPickLine(await mascLines());
+  if (force && Math.random() < .55) { const w = WAKE_LINES[Math.random() * WAKE_LINES.length | 0]; [st, txt, acts] = ["", w[0], w[1]]; }
+  acts = acts || [];
   const right = force || Math.random() < .5, g = document.createElement("div");
   g.className = "peek"; g.style[right ? "right" : "left"] = (force ? 70 : right ? 40 + Math.random() * 200 : 300 + Math.random() * 260) + "px";
   if (right) { g.style.flexDirection = "row-reverse"; g.classList.add("r"); }
-  g.innerHTML = `${mascSmile(st, 84, true)}<div class="bub" ${right ? 'style="border-radius:14px 14px 4px 14px"' : ""}>${esc(txt)}<a data-peekoff="1">오늘은 그만 나오기</a></div>`;
+  // 닫기를 누를 때까지 떠 있고, 멘트에 맞는 버튼으로 바로 대응
+  g.innerHTML = `${mascSmile(st, 84, true)}<div class="bub" ${right ? 'style="border-radius:14px 14px 4px 14px"' : ""}>
+    <button type="button" class="pkx" data-pact="close" title="닫기" aria-label="닫기">×</button>${esc(txt)}
+    <div class="pkacts">${acts.map(([l, a]) => `<button type="button" class="pkb" data-pact="${esc(a)}">${esc(l)}</button>`).join("")}<button type="button" class="pkb ghost" data-pact="close">닫기</button></div>
+    <a data-pact="off">오늘은 그만 나오기</a></div>`;
   document.body.appendChild(g);
   requestAnimationFrame(() => requestAnimationFrame(() => g.classList.add("up")));
   const bye = () => { g.classList.remove("up"); setTimeout(() => g.remove(), 600); };
   g.addEventListener("click", e => {
-    if (e.target.closest("[data-peekoff]")) { const d = new Date(); d.setHours(24, 0, 0, 0); try { localStorage.setItem("hub.peekOffUntil", String(d.getTime())); } catch (x) {} }
-    bye();
+    const b = e.target.closest("[data-pact]"); if (!b) return;
+    const a = b.dataset.pact; bye(); if (a !== "close") peekAct(a);
   });
-  setTimeout(bye, 8000);
 }
 // 업무봇을 켰을 때(창마다 한 번) 오른쪽 아래 말풍선으로 오늘 상황 인사. 7초 뒤 또는 누르면 사라짐
 async function greetDuck() {
@@ -1922,7 +2072,7 @@ function progHTML(s) {
   const el = sec === null ? "" : `경과 ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
   // 오리가 막대 위를 따라 걷는다: 진행률을 알면 그 자리에, 모르면 좌우로 왔다 갔다. 1초마다 새로 그려도 움직임이 끊기지 않게 지금 시각만큼 애니메이션을 앞당김
   const ph = `animation-delay:-${(Date.now() % 2800) / 1000}s`, v = pct === null ? 0 : Math.max(0, Math.min(100, pct));
-  const duck = masc(pct !== null && v >= 100 ? "done" : "work", 30).replace('class="masc"', `class="masc pduck${pct === null ? " roam" : ""}" `).replace('style="', `style="${pct === null ? ph : `left:${v}%;transform:translateX(-${v}%)`};`).replace("<img ", `<img style="${ph}" `);
+  const duck = masc(pct !== null && v >= 100 ? "done" : "work", 30).replace(/class="masc( sm)?"/, `class="masc$1 pduck${pct === null ? " roam" : ""}" `).replace('style="', `style="${pct === null ? ph : `left:${v}%;transform:translateX(-${v}%)`};`).replace("<img ", `<img style="${ph}" `);
   return `<div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100"${pct === null ? "" : ` aria-valuenow="${Math.round(pct)}"`}>
     <div class="ptrack">${duck}<div class="pbar${pct === null ? " indet" : ""}"><i style="width:${pct || 0}%;${pct === null ? `animation-delay:-${(Date.now() % 1400) / 1000}s` : ""}"></i></div></div>
     <div class="pmeta"><b>${pct === null ? "…" : Math.floor(pct) + "%"}</b><span>${esc(p.msg || "시작하는 중")}</span><span class="pt">${el}</span>${stopBtn(s)}</div></div>`;
@@ -2115,7 +2265,14 @@ function psMainHTML() {
   return `<div class="pjtop"><div class="pjtitle"><div class="crumb">프로젝트 대응 › <b>전체</b></div>
       <h1><span class="pjic">${psIcon()}</span>전체 진행상황</h1>
       <span class="muted">담당 제품 ${ps.products.length}개 · 킥오프부터 출시까지 단계별 진행 여부. 왼쪽에서 프로젝트를 고르면 메일·Jira·할 일을 봅니다.</span></div></div>
-    <div class="pjsec">${renderPs(ps)}</div>`;
+    ${pjRunBanner()}<div class="pjsec">${renderPs(ps)}</div>`;
+}
+// '전체 새로 확인' 등 새로 확인이 도는 동안 화면 위에 돼지가 걸어가는 진행 막대
+function pjRunBanner() {
+  const r = runs["projects/board"] || {};
+  if (!r.running) return "";
+  return `<div class="pjrunbar" role="status" aria-live="polite"><b>${masc("work", 30)}새로 확인하는 중이에요</b>
+    <div data-prog="projects/board" class="pjprog">${progHTML(r)}</div></div>`;
 }
 // 비고: 첫 줄 = 핵심(항상 보임, '⚠'로 시작하면 강조), 둘째 줄부터 = 상세(접힘)
 function psNoteHTML(note, wide) {
@@ -2518,7 +2675,7 @@ function fitHist() {
 }
 addEventListener("resize", () => { clearTimeout(fitHist.t); fitHist.t = setTimeout(fitHist, 150); });
 
-["bots", "botsys"].forEach(n => $(n).addEventListener("click", e => { const b = e.target.closest(".bot"); if (b) { if (pjMode()) setMode("tools"); if (b.dataset.game) openGame(); else selectBot(b.dataset.id || (bot && bot.id)); } }));
+["bots", "botsys"].forEach(n => $(n).addEventListener("click", e => { const b = e.target.closest(".bot"); if (b) { if (pjMode()) setMode("tools"); if (b.dataset.game) openGame(b.dataset.game); else selectBot(b.dataset.id || (bot && bot.id)); } }));
 // 왼쪽 메뉴 접기/펴기 (브라우저에 기억, Ctrl+B)
 function setNav(mini) {
   document.querySelector(".app").classList.toggle("mini", mini);
@@ -2722,7 +2879,9 @@ function pjSideHTML() {
     <button type="button" class="pjitem add" data-pjnew="1"><span class="av" aria-hidden="true">+</span><span class="t"><b>프로젝트 추가</b></span></button></div>
     <div class="pjsidef">
       <p class="muted">열린 할 일 <b>${todo}</b>${late ? ` · <span style="color:var(--bad);font-weight:700">기한 지남·오늘 ${late}</span>` : ""}</p>
-      <button type="button" class="btn pjsbtn" data-pjrefresh="" title="모든 프로젝트의 메일·Jira·첨부를 새로 확인합니다 (프로젝트마다 Claude 1회)">↻ 전체 새로 확인</button>
+      ${(runs["projects/board"] || {}).running
+        ? `<button type="button" class="btn pjsbtn pjrunning" disabled title="새로 확인하는 중 — 끝나면 돼지가 알려 드려요">${masc("work", 22)}확인하는 중…</button>`
+        : `<button type="button" class="btn pjsbtn" data-pjrefresh="" title="모든 프로젝트의 메일·Jira·첨부를 새로 확인합니다 (프로젝트마다 Claude 1회)">↻ 전체 새로 확인</button>`}
       ${(sc => `<button type="button" class="pjauto${sc.on ? " on" : ""}" data-pjsched="1" title="${esc(sc.last ? "마지막 자동 실행 기록: " + sc.last : "아직 자동 실행 기록 없음")}">
         <span>${sc.on ? "⏰ " : masc("sleep", 22)}${sc.startup ? "자동 새로 확인" : "매일 아침 자동 확인"}</span><b>${sc.on ? esc(sc.at) + " 켜짐" : "꺼짐"}</b></button>`)(pj.schedule || {})}</div>`;
 }
