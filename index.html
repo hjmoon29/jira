@@ -832,7 +832,7 @@ function selectBot(id, actId) {
   const vis = bot.actions.filter(a => !a.hidden);
   action = vis.find(a => a.id === actId) || vis[0];
   try { localStorage.setItem("hub.last", bot.id + "/" + action.id); } catch (e) {}
-  $("title").innerHTML = `<span class="ic">${icon(bot)}</span>${esc(bot.name)}${masc(isBusy(bot.id) ? "work" : (badges[bot.id] && badges[bot.id].n) ? "alert" : "", 34).replace('class="masc"', 'class="masc ttl" title="눌러 보세요"')}`;
+  $("title").innerHTML = `<span class="ic">${icon(bot)}</span>${esc(bot.name)}`;
   $("desc").textContent = bot.description || "";
   $("crumb").innerHTML = `IoT업무봇(Beta) › <b>${esc(bot.group === "system" ? "관리" : bot.group || "기타")}</b>`;
   renderTabs(); renderBots(); renderForm();
