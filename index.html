@@ -312,6 +312,17 @@ dialog.due .dd { font-weight: 700; font-size: 13px; white-space: nowrap; }
 dialog.due li.over .dd { color: var(--bad); }
 dialog.due .tt { font-size: 13px; line-height: 1.45; }
 dialog.due .tt small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+dialog.due .tt b { cursor: pointer; }
+dialog.due .tt b::after { content: " ▾"; color: var(--muted); font-weight: 400; font-size: 11px; }
+dialog.due li.open .tt b::after { content: " ▴"; }
+dialog.due .more { display: none; grid-column: 1 / -1; font-size: 12.5px; line-height: 1.5; border-top: 1px dashed var(--line); padding-top: 6px; }
+dialog.due li.open .more { display: block; }
+dialog.due .more .ds { white-space: pre-line; }
+dialog.due .more .mt { color: var(--muted); margin-top: 4px; }
+dialog.due .acts { grid-column: 1 / -1; display: flex; gap: 6px; justify-content: flex-end; }
+dialog.due .acts .btn { padding: 4px 12px; font-size: 12px; }
+dialog.due li.gone { opacity: .55; }
+dialog.due li.gone .acts { justify-content: flex-start; color: var(--ok); font-weight: 700; font-size: 12px; }
 dialog.due .df label { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; cursor: pointer; }
 dialog.ps .dh { padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--chip); }
 dialog.ps .dh b { font-size: 15px; } dialog.ps .dh p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
@@ -2135,11 +2146,17 @@ async function dueAlert(force) {
   const wd = "일월화수목금토", over = r.items.filter(t => t.left < 0), soon = r.items.filter(t => t.left >= 0);
   const md = s => `${+s.slice(5, 7)}/${+s.slice(8, 10)}(${wd[new Date(s + "T00:00").getDay()]})`;
   const dd = t => t.left < 0 ? `${-t.left}일 지남` : t.left === 0 ? "오늘까지" : `D-${t.left}`;
-  const li = t => `<li class="${t.left < 0 ? "over" : ""}"><div><div class="dd">${dd(t)}</div><div class="note" style="margin:0">${esc(md(t.due))}</div></div>
-    <div class="tt">${t.priority === "높음" ? '<span class="pill bad">높음</span> ' : ""}<b>${esc(t.title)}</b>${t.requester ? `<small>시킨 사람: ${esc(t.requester)}</small>` : ""}</div></li>`;
+  // 제목을 누르면 세부 내용(무엇을·어떻게·원문)을 펼침, 아래 버튼으로 바로 완료·내 일 아님·보류
+  const li = t => `<li class="${t.left < 0 ? "over" : ""}" data-dueid="${esc(t.id)}"><div><div class="dd">${dd(t)}</div><div class="note" style="margin:0">${esc(md(t.due))}</div></div>
+    <div class="tt">${t.priority === "높음" ? '<span class="pill bad">높음</span> ' : ""}<b data-duemore="1" role="button" tabindex="0" title="세부 내용 보기">${esc(t.title)}</b>${t.guessed ? ' <span class="pill sim">추정</span>' : ""}${t.requester ? `<small>시킨 사람: ${esc(t.requester)}</small>` : ""}</div>
+    <div class="more">${t.detail ? `<div class="ds">${esc(t.detail)}</div>` : '<div class="mt">세부 내용 없음</div>'}
+      ${t.due_text ? `<div class="mt">기한 근거: ${esc(t.due_text)}</div>` : ""}${t.quote ? `<div class="mt">“${esc(t.quote)}”</div>` : ""}
+      ${t.how ? `<div class="mt">어떻게: ${esc(t.how)}</div>` : ""}
+      ${(t.links || []).length ? `<div class="mt">${t.links.map((l, i) => `<a href="${esc(l)}" target="_blank" rel="noopener">원문${t.links.length > 1 ? i + 1 : ""}</a>`).join(" ")}</div>` : ""}</div>
+    <div class="acts"><button class="btn" type="button" data-duest="done">완료</button><button class="btn" type="button" data-duest="notmine">내 일 아님</button><button class="btn" type="button" data-duest="hold">보류</button></div></li>`;
   const g = $("duedlg");
-  g.innerHTML = `<div class="dh"><b id="duedlgt">⏰ 기한이 지났거나 ${r.days}일 안에 끝내야 할 일 ${r.items.length}건</b>
-      <p>${over.length ? `기한 지남 ${over.length}건` : ""}${over.length && soon.length ? " · " : ""}${soon.length ? `${r.days}일 이내 ${soon.length}건` : ""} — 내 할 일 기준</p></div>
+  g.innerHTML = `<div class="dh"><b id="duedlgt">⏰ 기한이 지났거나 ${r.days}일 안에 끝내야 할 일 <span id="duecnt">${r.items.length}</span>건</b>
+      <p>${over.length ? `기한 지남 ${over.length}건` : ""}${over.length && soon.length ? " · " : ""}${soon.length ? `${r.days}일 이내 ${soon.length}건` : ""} — 제목을 누르면 세부 내용, 버튼으로 바로 처리</p></div>
     <div class="db"><ul>${over.map(li).join("")}${soon.map(li).join("")}</ul></div>
     <div class="df"><label><input type="checkbox" id="duehide"> 오늘은 다시 띄우지 않기</label><span class="sp"></span>
       <button class="btn" type="button" data-due="close">닫기</button>
@@ -2147,8 +2164,29 @@ async function dueAlert(force) {
   g.showModal();
   g.querySelector('[data-due="go"]').focus();
 }
-$("duedlg").addEventListener("click", e => {
-  const g = $("duedlg"), b = e.target.closest("[data-due]");
+const DUE_DONE = { done: "✓ 완료 처리됨", notmine: "✓ 내 일 아님으로 처리됨", hold: "✓ 보류로 옮김" };
+$("duedlg").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest("[data-duemore]")) { e.preventDefault(); e.target.closest("li").classList.toggle("open"); } });
+$("duedlg").addEventListener("click", async e => {
+  const g = $("duedlg");
+  const more = e.target.closest("[data-duemore]");
+  if (more) { more.closest("li").classList.toggle("open"); return; }
+  const sb = e.target.closest("[data-duest]");
+  if (sb) {  // 팝업 안에서 바로 완료·내 일 아님·보류 (표의 버튼과 같은 mark 기능)
+    const row = sb.closest("li"), st = sb.dataset.duest;
+    row.querySelectorAll("[data-duest]").forEach(x => x.disabled = true);
+    const rel = holdBusy("my-tasks");
+    const res = await api("/api/run", { bot: "my-tasks", action: "mark", params: { id: row.dataset.dueid, status: st } }).catch(() => ({ ok: false, text: "서버 연결 실패" }));
+    rel();
+    if (!res || res.ok === false) { row.querySelectorAll("[data-duest]").forEach(x => x.disabled = false); alert("처리하지 못했습니다: " + ((res && res.text) || "")); return; }
+    row.classList.add("gone"); row.classList.remove("open");
+    row.querySelector(".acts").textContent = DUE_DONE[st];
+    const left = g.querySelectorAll("li:not(.gone)").length;
+    $("duecnt").textContent = left;
+    loadBadges();
+    if (bot && bot.id === "my-tasks") selectBot("my-tasks", action && action.id);  // 내 할 일 화면이 열려 있으면 표도 새로
+    return;
+  }
+  const b = e.target.closest("[data-due]");
   if (!b && e.target !== g) return;  // 바깥(어두운 영역) 클릭도 닫기
   try { if ($("duehide").checked) localStorage.setItem("hub.dueHide", new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)); } catch (err) {}
   g.close();
