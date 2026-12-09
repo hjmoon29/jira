@@ -712,7 +712,7 @@ body.pjmode main { max-width: none !important; }
 </head>
 <body>
 <header class="top">
-  <div class="logo"><span class="masc" style="width:30px;height:34px;cursor:pointer" title="누르면 캐릭터 방식 바꾸기 (역할 분담 · 랜덤 · 오리만 · 돼지만)" onclick="mascCycle()"><img src="/mascot.png" alt="" draggable="false" onerror="this.parentNode.remove()"></span><i class="nomascl">IoT</i>IoT업무봇(Beta)<small>IoT기획 반복 업무를 한 곳에서</small></div>
+  <div class="logo"><span class="masc" style="width:36px;height:34px;cursor:pointer" title="누르면 캐릭터 방식 바꾸기 (역할 분담 · 랜덤 · 오리만 · 돼지만)" onclick="mascCycle()"><img src="/mascot-smile.png" alt="" draggable="false" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='/mascot.png'}else this.parentNode.remove()"></span><i class="nomascl">IoT</i>IoT업무봇(Beta)<small>IoT기획 반복 업무를 한 곳에서</small></div>
   <nav class="modesw" id="modesw" role="tablist" aria-label="화면 전환">
     <button type="button" role="tab" data-mode="pj" aria-selected="false">🗂️ 프로젝트 대응</button>
     <button type="button" role="tab" data-mode="tools" aria-selected="false">🧰 업무 도구</button></nav>
@@ -1614,7 +1614,7 @@ function mascSrc(st, key) {
   return pig ? "/mascot-pig.png" : "/mascot.png";
 }
 function mascApply() {  // 로고·실행 버튼(CSS) 그림을 지금 방식에 맞춤
-  const lg = document.querySelector(".top .logo .masc img"); if (lg) lg.src = mascSrc("", "logo");
+  const lg = document.querySelector(".top .logo .masc img"); if (lg) lg.src = mascMode === "pig" ? "/mascot-pig.png" : "/mascot-smile.png";  // 상단 로고는 웃는 오리
   document.documentElement.style.setProperty("--mascwork", `url(${mascSrc("work", "gobtn")})`);
 }
 function mascCycle() {
