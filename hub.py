@@ -89,6 +89,38 @@ def load_bots():
     return sorted(bots, key=lambda b: (b.get("order", 100), b["name"]))
 
 
+def due_alert():
+    """실행 직후 팝업: 기한 지난 할 일 + 며칠 안 남은 할 일 (my-tasks config alert_days, 기본 3일). 실패하면 빈 목록."""
+    import datetime
+    try:
+        conf = json.load(open(os.path.join(HERE, "bots", "my-tasks", "config.json"), encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        conf = {}
+    days = int(conf.get("alert_days", 3) or 3)
+    try:
+        tasks = json.load(open(os.path.join(RUNS, "my-tasks", "tasks.json"), encoding="utf-8"))
+        tasks = tasks if isinstance(tasks, list) else tasks.get("tasks", [])
+    except Exception:  # noqa: BLE001
+        return {"days": days, "items": []}
+    today = datetime.date.today()
+    items = []
+    for t in tasks:
+        if t.get("status") != "open" or not t.get("due"):
+            continue
+        try:
+            due = datetime.date.fromisoformat(str(t["due"])[:10])
+        except ValueError:
+            continue
+        left = (due - today).days
+        if left > days:
+            continue
+        items.append({"id": t.get("id"), "title": t.get("title", ""), "due": due.isoformat(), "left": left,
+                      "priority": t.get("priority") or "보통", "requester": t.get("requester", "")})
+    rank = {"높음": 0, "보통": 1, "낮음": 2}
+    items.sort(key=lambda x: (x["left"], rank.get(x["priority"], 1)))
+    return {"days": days, "today": today.isoformat(), "items": items}
+
+
 def badges():
     """왼쪽 메뉴 배지: 내 할 일의 오늘·지난 기한 건수, 동기화(올릴 변경 있음) 여부. 실패하면 조용히 빈 값."""
     out = {}
@@ -397,6 +429,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, progress_of((q.get("bot") or [""])[0]))
         if self.path == "/api/badges":
             return self.send(200, badges())
+        if self.path == "/api/due-alert":  # 실행 직후 기한 임박·지난 할 일 팝업
+            return self.send(200, due_alert())
         if self.path == "/api/history":
             return self.send(200, history())
         if self.path == "/api/running":  # 지금 실행 중인 기능 목록 (화면 새로 고침 뒤 '중지' 버튼용)

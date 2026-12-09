@@ -138,6 +138,21 @@ table.edit textarea { min-height: 80px; margin-top: 6px; }
 table.edit td { vertical-align: top; }
 table.edit details summary { margin-top: 4px; font-size: 12px; }
 .nowrap { white-space: nowrap; }
+/* 내 할 일 표: 그룹(오늘·이번 주·기한 지남·다음 주 이후·보류)마다 같은 열 너비 */
+table.mtt { table-layout: fixed; min-width: 960px; }
+table.mtt col.c-pri { width: 64px; }
+table.mtt col.c-due { width: 92px; }
+table.mtt col.c-req { width: 104px; }
+table.mtt col.c-how { width: 210px; }
+table.mtt col.c-act { width: 252px; }
+table.mtt td { overflow-wrap: anywhere; }
+table.mtt td.rq { white-space: normal; word-break: keep-all; }
+table.mtt td.due { white-space: normal; font-size: 13px; }
+table.mtt td.act { white-space: normal; }
+table.mtt td.act .btn { margin-top: 4px; }
+table.mtt td.act input[type=date] { width: 150px; }
+table.mtt td.act select { width: auto; margin-top: 4px; }
+table.mtt td.due .note { font-size: 11px; line-height: 1.35; }
 .ibtn { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; width: 28px; height: 28px; cursor: pointer; margin-left: 2px; }
 .ibtn:disabled { opacity: .3; cursor: default; }
 .ibtn.del:hover { border-color: var(--bad); color: var(--bad); }
@@ -286,6 +301,18 @@ main:has(.psmx) { max-width: none; }
 .pprog .gauge { width: 70px; height: 5px; }
 dialog.ps { border: 1px solid var(--line); border-radius: 6px; padding: 0; width: min(520px, 94vw); background: var(--panel); color: var(--fg); }
 dialog.ps::backdrop { background: rgba(10, 20, 35, .45); }
+/* 실행 직후 기한 임박·지난 할 일 팝업 */
+dialog.due { width: min(640px, 94vw); }
+dialog.due .dh { background: var(--bad-soft); }
+dialog.due .dh b { color: var(--bad); }
+dialog.due ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 52vh; overflow: auto; }
+dialog.due li { display: grid; grid-template-columns: 76px 1fr; gap: 10px; align-items: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
+dialog.due li.over { border-color: var(--bad); background: var(--bad-soft); }
+dialog.due .dd { font-weight: 700; font-size: 13px; white-space: nowrap; }
+dialog.due li.over .dd { color: var(--bad); }
+dialog.due .tt { font-size: 13px; line-height: 1.45; }
+dialog.due .tt small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+dialog.due .df label { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; cursor: pointer; }
 dialog.ps .dh { padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--chip); }
 dialog.ps .dh b { font-size: 15px; } dialog.ps .dh p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
 dialog.ps .db { padding: 16px 20px; display: grid; gap: 12px; }
@@ -623,6 +650,7 @@ body.pjmode main { max-width: none !important; }
     <section class="card" id="resultcard" hidden><h2>결과</h2><div id="result"></div></section>
     <dialog class="vals" id="dlg" aria-labelledby="dlgt"></dialog>
     <dialog class="ps" id="psdlg" aria-labelledby="psdlgt"></dialog>
+    <dialog class="ps due" id="duedlg" aria-labelledby="duedlgt"></dialog>
     <dialog class="ps" id="pjdlg" aria-labelledby="pjdlgt" style="width:min(640px,94vw)"></dialog>
     <section class="card" id="histcard"><h2>최근 실행<small id="histn"></small></h2><div class="hist" id="hist" tabindex="0" aria-label="최근 실행 목록"></div></section>
   </main>
@@ -1559,15 +1587,18 @@ function renderMyTasks(d) {
   const how = t => `${esc(t.how || "")}<div>${(t.links || []).map((l, i) => `<a href="${esc(l)}" target="_blank" rel="noopener">원문${t.links.length > 1 ? i + 1 : ""}</a>`).join(" ")}</div>`;
   const btn = (t, st, txt) => `<button class="btn" type="button" data-mt="${esc(t.id)}" data-st="${st}">${txt}</button>`;
   const dueCell = t => `${esc(dd(t.due))}${t.overdue_days ? `<div style="color:#C2412D;font-weight:700;font-size:12px">${t.overdue_days}일 지남</div>` : ""}${t.due_text ? `<div class="note" style="margin:0">${esc(t.due_text)}</div>` : ""}`;
-  const openRow = t => `<tr><td class="nowrap">${pri(t)}</td><td class="nowrap">${dueCell(t)}</td><td>${what(t)}</td>
-    <td class="nowrap">${esc(t.requester || "")}</td><td style="font-size:13px">${how(t)}</td>
+  const openRow = t => `<tr><td class="nowrap">${pri(t)}</td><td class="due">${dueCell(t)}</td><td>${what(t)}</td>
+    <td class="rq">${esc(t.requester || "")}</td><td style="font-size:13px">${how(t)}</td>
     <td class="nowrap">${btn(t, "done", "완료")} ${btn(t, "notmine", "내 일 아님")} ${btn(t, "hold", "보류")}</td></tr>`;
   const head = '<thead><tr><th>중요도</th><th>기한</th><th>할 일</th><th>시킨 사람</th><th>어떻게</th><th></th></tr></thead>';
   const tbl = (h, rows) => `<div class="tbl"><table>${h}<tbody>${rows}</tbody></table></div>`;
+  // 할 일·보류 표는 열 너비 고정 (중요도 가장 좁게, 할 일이 남는 폭 전부)
+  const COLS = '<colgroup><col class="c-pri"><col class="c-due"><col><col class="c-req"><col class="c-how"><col class="c-act"></colgroup>';
+  const tblFixed = (h, rows) => `<div class="tbl"><table class="mtt">${COLS}${h}<tbody>${rows}</tbody></table></div>`;
   const today = d.today;
-  const holdRow = t => `<tr><td class="nowrap">${pri(t)}</td><td class="nowrap">${esc(dd(t.due))}<div class="note" style="margin:0">보류 ${esc((t.held || "").slice(5, 10).replace("-", "/"))}</div></td>
-    <td>${what(t)}</td><td class="nowrap">${esc(t.requester || "")}</td><td style="font-size:13px">${how(t)}</td>
-    <td class="nowrap"><label style="font-size:12px">기한 <input type="date" data-due-for="${esc(t.id)}" value="${esc(t.due && t.due >= today ? t.due : "")}" min="${esc(today)}"></label>
+  const holdRow = t => `<tr><td class="nowrap">${pri(t)}</td><td class="due">${esc(dd(t.due))}<div class="note" style="margin:0">보류 ${esc((t.held || "").slice(5, 10).replace("-", "/"))}</div></td>
+    <td>${what(t)}</td><td class="rq">${esc(t.requester || "")}</td><td style="font-size:13px">${how(t)}</td>
+    <td class="act"><label style="font-size:12px;white-space:nowrap">기한 <input type="date" data-due-for="${esc(t.id)}" value="${esc(t.due && t.due >= today ? t.due : "")}" min="${esc(today)}"></label>
       <select data-pri-for="${esc(t.id)}">${["높음", "보통", "낮음"].map(p => `<option${p === (t.priority || "보통") ? " selected" : ""}>${p}</option>`).join("")}</select><br>
       <button class="btn" type="button" data-mt="${esc(t.id)}" data-st="open" data-need-due="1">할 일로 되돌리기</button> ${btn(t, "deleted", "삭제")}</td></tr>`;
   const closedRow = t => `<tr><td class="nowrap">${pri(t)}</td><td>${what(t)}${t.closed_why ? `<div class="note" style="margin:2px 0 0">완료 근거: ${esc(t.closed_why)}</div>` : ""}</td>
@@ -1581,12 +1612,12 @@ function renderMyTasks(d) {
       : `<button class="btn primary" type="button" data-mtfind="1">↻ 지금 새로 찾기</button>`, mtRun ? "" : "메일·Jira·위키·Drive에서 새 할 일을 찾습니다 (보통 3~10분)")
     + `<div class="planmeta">${info.map(x => `<span>${x}</span>`).join("")}</div>
     ${lr && lr.errors && lr.errors.length ? `<p class="status bad">읽지 못한 자료: ${lr.errors.map(esc).join(" / ")}</p>` : ""}
-    ${over ? `<div style="border:2px solid #C2412D;border-radius:8px;padding:8px 12px;margin:14px 0;background:rgba(194,65,45,.05)">
-      <h4 style="margin:4px 0 6px;color:#C2412D">⚠ ${esc(label["지난 기한"] || "기한 지남")} ${over[1].length}건</h4>${tbl(head, over[1].map(openRow).join(""))}</div>` : ""}
-    ${rest.length ? rest.map(([g, l]) => `<h4 style="margin:16px 0 6px"><span class="pill ${color[g] || "new"}">${esc(label[g] || g)}</span> ${l.length}건</h4>${tbl(head, l.map(openRow).join(""))}`).join("")
+    ${over ? `<div style="border:2px solid #C2412D;border-radius:8px;padding:8px 12px;margin:14px -14px;background:rgba(194,65,45,.05)">
+      <h4 style="margin:4px 0 6px;color:#C2412D">⚠ ${esc(label["지난 기한"] || "기한 지남")} ${over[1].length}건</h4>${tblFixed(head, over[1].map(openRow).join(""))}</div>` : ""}
+    ${rest.length ? rest.map(([g, l]) => `<h4 style="margin:16px 0 6px"><span class="pill ${color[g] || "new"}">${esc(label[g] || g)}</span> ${l.length}건</h4>${tblFixed(head, l.map(openRow).join(""))}`).join("")
       : (over ? "" : '<p class="empty">남은 할 일이 없습니다.</p>')}
     ${hold.length ? `<h4 style="margin:22px 0 6px"><span class="pill sim">보류</span> ${hold.length}건 <span class="note" style="font-weight:400">— 기한을 정해 할 일로 되돌리거나 삭제합니다</span></h4>
-      ${tbl('<thead><tr><th>중요도</th><th>원래 기한</th><th>할 일</th><th>시킨 사람</th><th>어떻게</th><th></th></tr></thead>', hold.map(holdRow).join(""))}` : ""}
+      ${tblFixed('<thead><tr><th>중요도</th><th>원래 기한</th><th>할 일</th><th>시킨 사람</th><th>어떻게</th><th></th></tr></thead>', hold.map(holdRow).join(""))}` : ""}
     ${days.length ? `<h4 style="margin:22px 0 6px"><span class="pill made">완료</span> 날짜별 (최근 30일 ${days.reduce((n, x) => n + x.items.length, 0)}건)</h4>
       ${days.map((x, i) => `<details${i < 3 ? " open" : ""} style="margin:4px 0"><summary><b>${esc(dd(x.date))}</b> · ${x.items.length}건</summary>
         ${tbl('<thead><tr><th>중요도</th><th>할 일</th><th>완료</th><th></th></tr></thead>', x.items.map(closedRow).join(""))}</details>`).join("")}` : ""}
@@ -2089,7 +2120,40 @@ $("tabs").addEventListener("click", e => { const t = e.target.closest(".tab"); i
   loadHistory();
   loadLimits(); setInterval(loadLimits, 5 * 60e3);
   loadBadges(); setInterval(loadBadges, 60e3);
+  dueAlert();
 })();
+// ---------- 실행 직후 팝업: 기한 지난 할 일 + 며칠(내 할 일 설정 alert_days, 기본 3일) 안 남은 할 일 ----------
+// 업무봇을 켠 뒤 한 번만 (새로 고침해도 다시 안 뜸). '오늘은 다시 띄우지 않기'를 고르면 그날은 안 뜸.
+async function dueAlert(force) {
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  if (!force) {
+    try { if (sessionStorage.getItem("hub.dueShown") || localStorage.getItem("hub.dueHide") === today) return; } catch (e) {}
+  }
+  const r = await api("/api/due-alert").catch(() => null);
+  if (!r || !Array.isArray(r.items) || !r.items.length) return;
+  try { sessionStorage.setItem("hub.dueShown", "1"); } catch (e) {}
+  const wd = "일월화수목금토", over = r.items.filter(t => t.left < 0), soon = r.items.filter(t => t.left >= 0);
+  const md = s => `${+s.slice(5, 7)}/${+s.slice(8, 10)}(${wd[new Date(s + "T00:00").getDay()]})`;
+  const dd = t => t.left < 0 ? `${-t.left}일 지남` : t.left === 0 ? "오늘까지" : `D-${t.left}`;
+  const li = t => `<li class="${t.left < 0 ? "over" : ""}"><div><div class="dd">${dd(t)}</div><div class="note" style="margin:0">${esc(md(t.due))}</div></div>
+    <div class="tt">${t.priority === "높음" ? '<span class="pill bad">높음</span> ' : ""}<b>${esc(t.title)}</b>${t.requester ? `<small>시킨 사람: ${esc(t.requester)}</small>` : ""}</div></li>`;
+  const g = $("duedlg");
+  g.innerHTML = `<div class="dh"><b id="duedlgt">⏰ 기한이 지났거나 ${r.days}일 안에 끝내야 할 일 ${r.items.length}건</b>
+      <p>${over.length ? `기한 지남 ${over.length}건` : ""}${over.length && soon.length ? " · " : ""}${soon.length ? `${r.days}일 이내 ${soon.length}건` : ""} — 내 할 일 기준</p></div>
+    <div class="db"><ul>${over.map(li).join("")}${soon.map(li).join("")}</ul></div>
+    <div class="df"><label><input type="checkbox" id="duehide"> 오늘은 다시 띄우지 않기</label><span class="sp"></span>
+      <button class="btn" type="button" data-due="close">닫기</button>
+      <button class="btn primary" type="button" data-due="go">내 할 일 보기</button></div>`;
+  g.showModal();
+  g.querySelector('[data-due="go"]').focus();
+}
+$("duedlg").addEventListener("click", e => {
+  const g = $("duedlg"), b = e.target.closest("[data-due]");
+  if (!b && e.target !== g) return;  // 바깥(어두운 영역) 클릭도 닫기
+  try { if ($("duehide").checked) localStorage.setItem("hub.dueHide", new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)); } catch (err) {}
+  g.close();
+  if (b && b.dataset.due === "go") { setMode("tools"); selectBot("my-tasks", "board"); }
+});
 // ---------- 프로젝트 대응 (전용 화면): 상단 [프로젝트 대응 | 업무 도구] 전환, 왼쪽 = 프로젝트 목록, 본문 전체 = 작업 공간 ----------
 let pj = null, pjTab = "all", pjPrev = null, pjSheet = 0, pjLastText = "";
 let pjSel = (() => { try { return localStorage.getItem("pjSel") || ""; } catch (e) { return ""; } })();
