@@ -421,6 +421,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.path in ("/", "/index.html"):
             html = open(os.path.join(HERE, "index.html"), encoding="utf-8").read().replace("__HUB_KEY__", KEY)
             return self.send(200, html.encode(), "text/html; charset=utf-8")
+        if self.path.split("?")[0] == "/mascot.png":  # 캐릭터 그림: 이 PC의 runs/mascot/ 에만 둠 (저장소에 안 올라감). 없으면 404 → 화면에서 숨김
+            f = os.path.join(RUNS, "mascot", "mascot.png")
+            if not os.path.isfile(f):
+                return self.send(404, {"ok": False})
+            return self.send(200, open(f, "rb").read(), "image/png")
         if not self.guard(True):
             return
         if self.path == "/api/bots":

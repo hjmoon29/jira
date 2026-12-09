@@ -305,6 +305,22 @@ dialog.ps::backdrop { background: rgba(10, 20, 35, .45); }
 dialog.due { width: min(640px, 94vw); }
 dialog.due .dh { background: var(--bad-soft); cursor: move; user-select: none; touch-action: none; }
 dialog.due .dh b { color: var(--bad); }
+/* 캐릭터 그림(이 PC의 runs/mascot/mascot.png 한 장) + 상황 배지. 그림이 없으면 통째로 숨김 */
+.masc { position: relative; display: inline-block; flex: none; vertical-align: middle; line-height: 0; }
+.masc img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.masc > i { position: absolute; top: -4px; right: -8px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; border: 2px solid #fff;
+  font: 700 11px/14px sans-serif; font-style: normal; color: #fff; text-align: center; box-sizing: border-box; }
+.masc[data-st=alert] > i { background: #C2412D; } .masc[data-st=surprise] > i { background: #2F5BD3; }
+.masc[data-st=done] > i { background: #1F8A4C; } .masc[data-st=late] > i { background: #C2412D; }
+.masc[data-st=sleep] > i { background: #8A93A0; } .masc[data-st=work] > i { background: #2F5BD3; }
+.masc[data-st=work] img { animation: mascbob 1.2s ease-in-out infinite; }
+@keyframes mascbob { 50% { transform: translateY(-3px) rotate(-3deg); } }
+.nomasc .masc { display: none !important; }
+.top .logo .masc + i.nomascl { display: none; } .nomasc .top .logo i.nomascl { display: grid; }
+dialog.due .dh { display: flex; gap: 12px; align-items: center; }
+.prog.hasm { display: flex; gap: 10px; align-items: center; } .prog.hasm > .pin { flex: 1; min-width: 0; }
+.top .logo .masc { margin-right: -2px; }
+.emptym { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 0; }
 dialog.due ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 52vh; overflow: auto; }
 dialog.due li { display: grid; grid-template-columns: 76px 1fr; gap: 10px; align-items: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
 dialog.due li.over { border-color: var(--bad); background: var(--bad-soft); }
@@ -650,7 +666,7 @@ body.pjmode main { max-width: none !important; }
 </head>
 <body>
 <header class="top">
-  <div class="logo"><i>IoT</i>IoT업무봇(Beta)<small>IoT기획 반복 업무를 한 곳에서</small></div>
+  <div class="logo"><span class="masc" style="width:30px;height:34px"><img src="/mascot.png" alt="" draggable="false" onerror="this.parentNode.remove()"></span><i class="nomascl">IoT</i>IoT업무봇(Beta)<small>IoT기획 반복 업무를 한 곳에서</small></div>
   <nav class="modesw" id="modesw" role="tablist" aria-label="화면 전환">
     <button type="button" role="tab" data-mode="pj" aria-selected="false">🗂️ 프로젝트 대응</button>
     <button type="button" role="tab" data-mode="tools" aria-selected="false">🧰 업무 도구</button></nav>
@@ -1517,13 +1533,17 @@ document.addEventListener("click", async e => {
     renderProgZone(); if (bot) selectBot(bot.id, action.id);
   }
 });
+const MASC_BADGE = { alert: "!", surprise: "✉", work: "…", done: "✓", late: "⏰", sleep: "z" };
+function masc(st, size) {
+  return `<span class="masc" data-st="${st || ""}" style="width:${size}px;height:${size}px"><img src="/mascot.png" alt="" draggable="false" onerror="document.documentElement.classList.add('nomasc')">${MASC_BADGE[st] ? `<i>${MASC_BADGE[st]}</i>` : ""}</span>`;
+}
 function progHTML(s) {
   const p = (s && s.prog) || {}, pct = typeof p.pct === "number" ? p.pct : null;
   const sec = s && s.t0 ? Math.max(0, Math.round((Date.now() - s.t0) / 1000)) : null;
   const el = sec === null ? "" : `경과 ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
-  return `<div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100"${pct === null ? "" : ` aria-valuenow="${Math.round(pct)}"`}>
+  return `<div class="prog hasm" role="progressbar" aria-valuemin="0" aria-valuemax="100"${pct === null ? "" : ` aria-valuenow="${Math.round(pct)}"`}>${masc("work", 34)}<div class="pin">
     <div class="pbar${pct === null ? " indet" : ""}"><i style="width:${pct || 0}%"></i></div>
-    <div class="pmeta"><b>${pct === null ? "…" : Math.floor(pct) + "%"}</b><span>${esc(p.msg || "시작하는 중")}</span><span class="pt">${el}</span>${stopBtn(s)}</div></div>`;
+    <div class="pmeta"><b>${pct === null ? "…" : Math.floor(pct) + "%"}</b><span>${esc(p.msg || "시작하는 중")}</span><span class="pt">${el}</span>${stopBtn(s)}</div></div></div>`;
 }
 // 지금 보고 있는 봇에서 실행 중인 진행률 기능 중, 화면 다른 곳(맨 위 막대·실행 버튼 옆)에 게이지가 없는 것을 결과 카드 위에 모아 보여 준다
 function renderProgZone() {
@@ -1640,7 +1660,7 @@ function renderMyTasks(d) {
     ${over ? `<div style="border:2px solid #C2412D;border-radius:8px;padding:8px 12px;margin:14px -14px;background:rgba(194,65,45,.05)">
       <h4 style="margin:4px 0 6px;color:#C2412D">⚠ ${esc(label["지난 기한"] || "기한 지남")} ${over[1].length}건</h4>${tblFixed(head, over[1].map(openRow).join(""))}</div>` : ""}
     ${rest.length ? rest.map(([g, l]) => `<h4 style="margin:16px 0 6px"><span class="pill ${color[g] || "new"}">${esc(label[g] || g)}</span> ${l.length}건</h4>${tblFixed(head, l.map(openRow).join(""))}`).join("")
-      : (over ? "" : '<p class="empty">남은 할 일이 없습니다.</p>')}
+      : (over ? "" : `<div class="emptym">${masc("done", 84)}<p class="empty" style="margin:0">남은 할 일이 없습니다.</p></div>`)}
     ${hold.length ? `<h4 style="margin:22px 0 6px"><span class="pill sim">보류</span> ${hold.length}건 <span class="note" style="font-weight:400">— 기한을 정해 할 일로 되돌리거나 삭제합니다</span></h4>
       ${tblFixed('<thead><tr><th>중요도</th><th>원래 기한</th><th>할 일</th><th>시킨 사람</th><th>어떻게</th><th></th></tr></thead>', hold.map(holdRow).join(""))}` : ""}
     ${days.length ? `<h4 style="margin:22px 0 6px"><span class="pill made">완료</span> 날짜별 (최근 30일 ${days.reduce((n, x) => n + x.items.length, 0)}건)</h4>
@@ -2168,8 +2188,8 @@ async function dueAlert(force) {
       ${(t.links || []).length ? `<div class="mt">${t.links.map((l, i) => `<a href="${esc(l)}" target="_blank" rel="noopener">원문${t.links.length > 1 ? i + 1 : ""}</a>`).join(" ")}</div>` : ""}</div>
     <div class="acts"><button class="btn" type="button" data-duest="done">완료</button><button class="btn" type="button" data-duest="notmine">내 일 아님</button><button class="btn" type="button" data-duest="hold">보류</button></div></li>`;
   const g = $("duedlg");
-  g.innerHTML = `<div class="dh"><b id="duedlgt">⏰ 기한이 지났거나 ${r.days}일 안에 끝내야 할 일 <span id="duecnt">${r.items.length}</span>건</b>
-      <p>${over.length ? `기한 지남 ${over.length}건` : ""}${over.length && soon.length ? " · " : ""}${soon.length ? `${r.days}일 이내 ${soon.length}건` : ""} — 제목을 누르면 세부 내용, 버튼으로 바로 처리</p></div>
+  g.innerHTML = `<div class="dh">${masc(over.length ? "late" : "alert", 56)}<div><b id="duedlgt">기한이 지났거나 ${r.days}일 안에 끝내야 할 일 <span id="duecnt">${r.items.length}</span>건</b>
+      <p>${over.length ? `기한 지남 ${over.length}건` : ""}${over.length && soon.length ? " · " : ""}${soon.length ? `${r.days}일 이내 ${soon.length}건` : ""} — 제목을 누르면 세부 내용, 버튼으로 바로 처리</p></div></div>
     <div class="db"><ul>${over.map(li).join("")}${soon.map(li).join("")}</ul></div>
     <div class="df">${new Date().getHours() < 12 ? '<button class="btn" type="button" data-due="am" title="낮 12시까지 다시 띄우지 않음">오전까지 그만 보기</button>' : ""}
       <button class="btn" type="button" data-due="day" title="오늘 자정까지 다시 띄우지 않음">오늘 그만 보기</button><span class="sp"></span>
