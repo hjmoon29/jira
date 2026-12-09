@@ -343,6 +343,18 @@ dialog.due .dh { display: flex; gap: 12px; align-items: center; }
 .greet .bub { position: relative; max-width: 280px; margin-bottom: 40px; padding: 10px 14px; background: #fff; border: 1px solid var(--line, #d9dee7);
   border-radius: 14px 14px 4px 14px; box-shadow: 0 6px 20px rgba(11,42,91,.15); font-size: 13px; line-height: 1.5; color: #1B1F24; }
 .greet .bub b { display: block; font-size: 14px; margin-bottom: 2px; }
+/* 토큰 리포트: 오리 한마디 + 최대 사용일 막대 위 오리 */
+.usay { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: #FFFBEA; }
+.usay .bub { font-size: 14px; line-height: 1.5; } .usay .bub b { display: block; font-size: 15px; }
+.uplot .peakduck { pointer-events: none; }
+.lim .masc { margin: -6px -2px -6px 0; }
+.status.run .masc { margin: -4px 8px -4px 0; }
+/* 실행 버튼: 실행하는 동안 오리가 버튼 안에서 들썩임 */
+#go.running::before { content: ""; display: inline-block; width: 18px; height: 18px; margin: -4px 6px -4px 0; vertical-align: middle;
+  background: var(--mascwork, url(/mascot.png)) center / contain no-repeat; animation: mascbob 1.2s ease-in-out infinite; }
+.nomasc #go.running::before { display: none; }
+.bot .runduck { margin-left: 4px; } .bot .runduck img { animation: mascbob 1.2s ease-in-out infinite; }
+.hist .masc { margin-right: 2px; }
 .emptym { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 0; }
 dialog.due ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 52vh; overflow: auto; }
 dialog.due li { display: grid; grid-template-columns: 76px 1fr; gap: 10px; align-items: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
@@ -689,7 +701,7 @@ body.pjmode main { max-width: none !important; }
 </head>
 <body>
 <header class="top">
-  <div class="logo"><span class="masc" style="width:30px;height:34px"><img src="/mascot.png" alt="" draggable="false" onerror="this.parentNode.remove()"></span><i class="nomascl">IoT</i>IoT업무봇(Beta)<small>IoT기획 반복 업무를 한 곳에서</small></div>
+  <div class="logo"><span class="masc" style="width:30px;height:34px;cursor:pointer" title="누르면 캐릭터 방식 바꾸기 (역할 분담 · 랜덤 · 오리만 · 돼지만)" onclick="mascCycle()"><img src="/mascot.png" alt="" draggable="false" onerror="this.parentNode.remove()"></span><i class="nomascl">IoT</i>IoT업무봇(Beta)<small>IoT기획 반복 업무를 한 곳에서</small></div>
   <nav class="modesw" id="modesw" role="tablist" aria-label="화면 전환">
     <button type="button" role="tab" data-mode="pj" aria-selected="false">🗂️ 프로젝트 대응</button>
     <button type="button" role="tab" data-mode="tools" aria-selected="false">🧰 업무 도구</button></nav>
@@ -728,11 +740,12 @@ let bots = [], bot = null, action = null;
 // (같은 봇의 기능은 같은 저장 파일을 쓰므로). 'busy' 는 지금 보고 있는 봇이 실행 중인지.
 const busyBots = {};
 function isBusy(id) { return !!busyBots[id === undefined ? (bot && bot.id) : id]; }
+function busyRedraw() { clearTimeout(busyRedraw.t); busyRedraw.t = setTimeout(() => { try { if (Array.isArray(bots)) renderBots(); } catch (e) {} }, 0); }
 function holdBusy(id) {  // 실행 중 표시를 걸고, 풀어 주는 함수를 돌려준다 (그 사이 다른 봇으로 옮겨도 정확히 그 봇만 풂)
   id = id || (bot && bot.id);
-  busyBots[id] = (busyBots[id] || 0) + 1;
+  busyBots[id] = (busyBots[id] || 0) + 1; busyRedraw();
   let done = false;
-  return () => { if (done) return; done = true; if (--busyBots[id] <= 0) delete busyBots[id]; };
+  return () => { if (done) return; done = true; if (--busyBots[id] <= 0) delete busyBots[id]; busyRedraw(); };
 }
 Object.defineProperty(window, "busy", { get: () => isBusy() });
 const BUSY_MSG = "이 봇의 다른 기능이 실행 중입니다 — 끝난 뒤 다시 눌러 주세요 (다른 봇은 지금 실행할 수 있습니다)";
@@ -790,7 +803,7 @@ async function loadBadges() {
 function renderBots() {
   const tip = b => b.tagline || (b.actions || []).filter(a => !a.hidden).map(a => a.label).join(" · ");
   const btn = b => `<button class="bot" data-id="${esc(b.id)}" aria-current="${bot && bot.id === b.id}" title="${esc(b.name + " — " + tip(b))}" aria-label="${esc(b.name)}">
-    <span class="ic">${icon(b)}</span><span><b>${esc(b.name)}</b><span>${esc(tip(b))}</span></span>${badge(b)}</button>`;
+    <span class="ic">${icon(b)}</span><span><b>${esc(b.name)}${isBusy(b.id) ? masc("work", 18).replace('class="masc"', 'class="masc runduck" title="실행 중"') : ""}</b><span>${esc(tip(b))}</span></span>${badge(b)}</button>`;
   // bot.json 의 group 으로 묶는다 (순서는 order 순으로 처음 나온 묶음 순). group "system"(동기화 등)은 맨 아래에 따로
   const groups = new Map();
   bots.filter(b => b.group !== "system" && b.id !== "projects" && b.id !== "product-status").forEach(b => { const g = b.group || "기타"; groups.has(g) || groups.set(g, []); groups.get(g).push(b); });
@@ -971,7 +984,15 @@ $("form").addEventListener("change", async e => {
   setStatus("ok", `${r.data.epic} ${r.data.epic_summary} — 기존 하위 문서 ${r.data.count}개 기준으로 채웠습니다`);
 });
 
-function setStatus(kind, msg) { const s = $("st"); if (s) { s.className = "status " + kind; s.textContent = msg; } }
+function setStatus(kind, msg) {
+  const s = $("st"); if (!s) return;
+  s.className = "status " + kind;
+  const go = $("go"); if (go) go.classList.toggle("running", kind === "run" && go.disabled);
+  if (kind !== "run") { s.textContent = msg; return; }
+  // 실행 중: 오리가 기다림(…). 30초가 넘으면 ⏰ + '오래 걸리네요'
+  const sec = +((String(msg).match(/(\d+)초/) || [])[1] || 0), long = sec >= 30;
+  s.innerHTML = masc(long ? "late" : "work", 26) + esc(msg) + (long && !String(msg).includes(" — ") ? " · 오래 걸리네요" : "");
+}
 async function submit(e) {
   if (e) e.preventDefault();
   if (busy && !action.bypass_busy) { setStatus("bad", BUSY_MSG); return; }
@@ -1038,7 +1059,7 @@ async function runAction(actId, params, as) {
   catch (err) { res = { ok: false, text: "IoT업무봇 서버에 연결할 수 없습니다. 터미널에서 hub.py 가 실행 중인지 확인하세요." }; }
   clearInterval(tick); s.running = false; s.res = res; s.prog = null; renderProgZone(); loadBadges();
   rel();
-  if (mine() && $("go")) $("go").disabled = false;
+  if (mine() && $("go")) { $("go").disabled = false; $("go").classList.remove("running"); }
   if (!isBusy(k.split("/")[0])) document.querySelectorAll("[data-extra]").forEach(b => b.disabled = false);
   s.stopping = false;
   st(res.ok ? "ok" : "bad", res.ok ? `완료 (${((Date.now() - t0) / 1000).toFixed(1)}초)` : res.stopped ? "⏹ 중지됨" : "오류");
@@ -1197,12 +1218,24 @@ function renderUsage(d) {
   const kpi = [["기간 합계", num(d.total), "토큰"], ["사용일 평균", num(d.avg), `토큰 · ${d.active}일 사용`],
     ["최대 사용일", d.peak ? num(d.peak.total) : "-", d.peak ? d.peak.date : ""],
     ...pcs.map(m => [`${m} 합계`, num(d.pc_total[m]), d.total ? `${Math.round(d.pc_total[m] / d.total * 100)}%` : ""])];
+  // 최대 사용일 막대 꼭대기에 오리(빨간 !)
+  const pi = d.peak ? days.findIndex(x => x.date === d.peak.date) : -1;
+  const peakDuck = pi < 0 || document.documentElement.classList.contains("nomasc") ? "" : (() => { const cx = L + pi * bw + bw / 2, ty = Math.max(0, y(days[pi].total) - 34);
+    return `<g class="peakduck"><image href="${mascSrc("alert", "peak")}" x="${(cx - 15).toFixed(1)}" y="${ty.toFixed(1)}" width="30" height="32"/><circle cx="${(cx + 13).toFixed(1)}" cy="${(ty + 4).toFixed(1)}" r="7" fill="#C2412D" stroke="#fff" stroke-width="2"/><text x="${(cx + 13).toFixed(1)}" y="${(ty + 8).toFixed(1)}" text-anchor="middle" fill="#fff" style="font:700 10px sans-serif">!</text></g>`; })();
+  // 오리 한마디: 마지막 사용일을 사용일 평균과 비교
+  const used = days.filter(x => x.total), lastD = used.length > 1 && used[used.length - 1].date === today() ? used[used.length - 2] : used[used.length - 1];  // 오늘은 아직 덜 썼으니 마지막 '끝난' 날과 비교
+  const say = (() => { if (!lastD || !d.avg) return null;
+    const r = lastD.total / d.avg, dt = lastD.date.slice(5).replace("-", "/");
+    if (r >= 1.5) return ["late", `${dt}은 평소보다 ${r.toFixed(1)}배 많이 썼어요`, `${num(lastD.total)} 토큰 · 사용일 평균 ${num(d.avg)}`];
+    if (r <= 0.6) return ["done", `${dt}은 평소보다 적게 썼어요`, `${num(lastD.total)} 토큰 · 평균의 ${Math.round(r * 100)}%`];
+    return ["done", `${dt}은 평소 수준이에요`, `${num(lastD.total)} 토큰 · 사용일 평균 ${num(d.avg)}`]; })();
+  const sayHTML = say ? `<div class="usay">${masc(say[0], 48)}<div class="bub"><b>${esc(say[1])}</b><span class="muted">${esc(say[2])}${d.peak ? ` · 최대 사용일 ${esc(d.peak.date)} ${num(d.peak.total)}` : ""}</span></div></div>` : "";
   const legend = pcs.map((m, j) => `<span><i style="background:${PC_COLORS[j % 4]}"></i>${esc(m)}</span>`).join("");
   const rows = days.filter(x => x.total).map(x => `<tr><td>${x.date}</td>${pcs.map(m => `<td class="r">${num(x.by[m])}</td>`).join("")}<td class="r"><b>${num(x.total)}</b></td></tr>`).join("");
-  return `<div class="ukpi">${kpi.map(([a, b, c]) => `<div class="kpi"><span>${esc(a)}</span><b>${b}</b><span>${esc(c)}</span></div>`).join("")}</div>
+  return `${sayHTML}<div class="ukpi">${kpi.map(([a, b, c]) => `<div class="kpi"><span>${esc(a)}</span><b>${b}</b><span>${esc(c)}</span></div>`).join("")}</div>
     <div class="uchart"><div class="uhead"><b>일일 토큰 사용량 · 계정 전체</b><span class="muted">${d.start} ~ ${d.end}</span><span class="ulegend">${legend}</span></div>
     <div class="uplot"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${d.start}부터 ${d.end}까지 일일 토큰 사용량, PC별 누적 막대">
-      <g class="ugrid">${grid}</g><g class="ux">${xl}</g>${bars}</svg><div class="utip" id="utip" hidden></div></div></div>
+      <g class="ugrid">${grid}</g><g class="ux">${xl}</g>${bars}${peakDuck}</svg><div class="utip" id="utip" hidden></div></div></div>
     <details><summary>날짜별 표 (사용한 날만)</summary><div class="tbl"><table><thead><tr><th>날짜</th>${pcs.map(m => `<th class="r">${esc(m)}</th>`).join("")}<th class="r">합계</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
 }
 function bindUsage(d) {
@@ -1557,8 +1590,30 @@ document.addEventListener("click", async e => {
   }
 });
 const MASC_BADGE = { alert: "!", surprise: "✉", work: "…", done: "✓", late: "⏰", sleep: "z" };
+// 캐릭터 2명: 오리(멍하게 걱정 담당) · 돼지(칼 든 해결사 담당). 왼쪽 위 로고 그림을 누르면 방식이 바뀜
+//  split  역할 분담 — 작업 중·완료는 돼지, 알림·기한 지남·새 소식·꺼짐·인사는 오리 (기본)
+//  random 랜덤 — 자리마다 둘 중 하나 (새로 고칠 때마다 바뀜, 그 사이엔 그대로)
+//  duck / pig  한 명만
+const MASC_MODES = [["split", "역할 분담 (돼지=작업·완료, 오리=알림·걱정)"], ["random", "랜덤 등장"], ["duck", "오리만"], ["pig", "돼지만"]];
+let mascMode = "split"; try { mascMode = localStorage.getItem("hub.mascMode") || "split"; } catch (e) {}
+const mascPick = {};
+function mascSrc(st, key) {
+  const pig = mascMode === "pig" ? true : mascMode === "duck" ? false
+    : mascMode === "random" ? (mascPick[key || st || "_"] ??= Math.random() < .5) : (st === "work" || st === "done");
+  return pig ? "/mascot-pig.png" : "/mascot.png";
+}
+function mascApply() {  // 로고·실행 버튼(CSS) 그림을 지금 방식에 맞춤
+  const lg = document.querySelector(".top .logo .masc img"); if (lg) lg.src = mascSrc("", "logo");
+  document.documentElement.style.setProperty("--mascwork", `url(${mascSrc("work", "gobtn")})`);
+}
+function mascCycle() {
+  const i = MASC_MODES.findIndex(m => m[0] === mascMode), nx = MASC_MODES[(i + 1) % MASC_MODES.length];
+  mascMode = nx[0]; try { localStorage.setItem("hub.mascMode", mascMode); } catch (e) {}
+  for (const k in mascPick) delete mascPick[k];
+  mascApply(); duckToast(true, `캐릭터: ${nx[1]} — 새로 고치면 화면 전체에 반영`, mascMode === "pig" ? "done" : "");
+}
 function masc(st, size) {
-  return `<span class="masc" data-st="${st || ""}" style="width:${size}px;height:${size}px"><img src="/mascot.png" alt="" draggable="false" onerror="document.documentElement.classList.add('nomasc')">${MASC_BADGE[st] ? `<i>${MASC_BADGE[st]}</i>` : ""}</span>`;
+  return `<span class="masc" data-st="${st || ""}" style="width:${size}px;height:${size}px"><img src="${mascSrc(st, (st || "_") + size)}" alt="" draggable="false" onerror="document.documentElement.classList.add('nomasc')">${MASC_BADGE[st] ? `<i>${MASC_BADGE[st]}</i>` : ""}</span>`;
 }
 function emptyDuck(msg, st) { return `<div class="emptym">${masc(st || "done", 72)}<p class="empty" style="margin:0">${msg}</p></div>`; }
 // 실행이 끝났을 때만 (목록을 다시 그리는 등은 X) 결과 카드 오른쪽 위에 오리가 6초 동안 나와 결과를 알림
@@ -2178,7 +2233,8 @@ $("result").addEventListener("click", async e => {
 async function loadLimits() {  // 상단 바: 계정 전체 5시간·주간 한도
   const r = await api("/api/limits").catch(() => null);
   const cards = (r && r.data && r.data.cards || []).filter(c => c.gauge);
-  $("limits").innerHTML = cards.map(c => {
+  const hi = Math.max(0, ...cards.map(c => Number(c.value) || 0));
+  $("limits").innerHTML = (hi >= 70 ? `<span title="${hi >= 90 ? "한도가 거의 찼어요" : "한도를 70% 넘게 썼어요"}">${masc(hi >= 90 ? "alert" : "late", 30)}</span>` : "") + cards.map(c => {
     const v = Number(c.value) || 0, lv = v >= 90 ? "crit" : v >= 70 ? "warn" : "";
     return `<div class="lim" title="${esc(c.sub || "")}">${esc(c.label.replace(" 한도", ""))} <b>${esc(c.value)}%</b><span class="bar"><i class="${lv}" style="width:${Math.min(v, 100)}%"></i></span><span class="sub">${esc((c.sub || "").replace("리셋 ", "↻ "))}</span></div>`;
   }).join("");
@@ -2187,7 +2243,7 @@ async function loadHistory() {
   const h = await api("/api/history").catch(() => []);
   $("histn").textContent = h.length ? h.length + "건" : "";
   $("hist").innerHTML = h.length ? h.map(r => `<div><time>${new Date(r.t * 1000).toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })}</time>
-    <span>${r.ok ? "✅" : "⚠️"} ${esc(r.bot)} · ${esc(r.action)} <em>${esc(r.summary)}</em></span><em>${r.sec}초</em></div>`).join("")
+    <span>${r.ok ? "✅" : masc("alert", 18)} ${esc(r.bot)} · ${esc(r.action)} <em>${esc(r.summary)}</em></span><em>${r.sec}초</em></div>`).join("")
     : '<p class="empty">아직 실행 기록이 없습니다.</p>';
   fitHist();
 }
@@ -2230,6 +2286,7 @@ $("tabs").addEventListener("click", e => { const t = e.target.closest(".tab"); i
   loadHistory();
   loadLimits(); setInterval(loadLimits, 5 * 60e3);
   loadBadges(); setInterval(loadBadges, 60e3);
+  mascApply();
   dueAlert();
   greetDuck();
 })();
