@@ -324,7 +324,9 @@ dialog.due .dh { display: flex; gap: 12px; align-items: center; }
 .prog .pduck.roam { animation: duckroam 2.8s ease-in-out infinite alternate; }
 @keyframes duckroam { from { left: 0; transform: translateX(0); } to { left: 100%; transform: translateX(-100%); } }
 .nomasc .prog .ptrack { padding-top: 0; }
-.top .logo .masc { margin-right: -2px; }
+.top .logo .masc { width: 46px !important; height: 44px !important; margin-right: -2px; }
+.top .logo .masc img { filter: drop-shadow(0 0 1px rgba(255,255,255,.9)) drop-shadow(0 1px 3px rgba(0,0,0,.35)) saturate(1.1); }
+.top .logo .masc:hover img { transform: scale(1.06); transition: transform .15s; }  /* 웃는 오리 얼굴 확대 그림 + 얇은 흰 윤곽으로 남색 바탕에서도 또렷하게 */
 /* 결과 카드: 실행이 끝나면 오리가 잠깐 튀어나와 성공/실패를 알림 */
 #resultcard { position: relative; }
 .resduck { position: absolute; top: 8px; right: 14px; display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 6px; border-radius: 22px;
@@ -712,7 +714,7 @@ body.pjmode main { max-width: none !important; }
 </head>
 <body>
 <header class="top">
-  <div class="logo"><span class="masc" style="width:36px;height:34px;cursor:pointer" title="누르면 캐릭터 방식 바꾸기 (역할 분담 · 랜덤 · 오리만 · 돼지만)" onclick="mascCycle()"><img src="/mascot-smile.png" alt="" draggable="false" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='/mascot.png'}else this.parentNode.remove()"></span><i class="nomascl">IoT</i>IoT업무봇(Beta)<small>IoT기획 반복 업무를 한 곳에서</small></div>
+  <div class="logo"><span class="masc" style="width:36px;height:34px;cursor:pointer" title="누르면 캐릭터 방식 바꾸기 (역할 분담 · 랜덤 · 오리만 · 돼지만)" onclick="mascCycle()"><img src="/mascot-face.png" alt="" draggable="false" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='/mascot.png'}else this.parentNode.remove()"></span><i class="nomascl">IoT</i>IoT업무봇(Beta)<small>IoT기획 반복 업무를 한 곳에서</small></div>
   <nav class="modesw" id="modesw" role="tablist" aria-label="화면 전환">
     <button type="button" role="tab" data-mode="pj" aria-selected="false">🗂️ 프로젝트 대응</button>
     <button type="button" role="tab" data-mode="tools" aria-selected="false">🧰 업무 도구</button></nav>
@@ -1614,7 +1616,7 @@ function mascSrc(st, key) {
   return pig ? "/mascot-pig.png" : "/mascot.png";
 }
 function mascApply() {  // 로고·실행 버튼(CSS) 그림을 지금 방식에 맞춤
-  const lg = document.querySelector(".top .logo .masc img"); if (lg) lg.src = mascMode === "pig" ? "/mascot-pig.png" : "/mascot-smile.png";  // 상단 로고는 웃는 오리
+  const lg = document.querySelector(".top .logo .masc img"); if (lg) lg.src = mascMode === "pig" ? "/mascot-pig.png" : "/mascot-face.png";  // 상단 로고는 웃는 오리
   document.documentElement.style.setProperty("--mascwork", `url(${mascSrc("work", "gobtn")})`);
 }
 function mascCycle() {
@@ -1685,6 +1687,11 @@ document.addEventListener("click", async e => {
 });
 // 가끔(4~8분마다) 화면 아래에서 빼꼼: 팝업이 열려 있거나 창을 안 보고 있으면 건너뜀. [오늘은 그만]으로 끌 수 있음
 function peekOff() { try { return Date.now() < +(localStorage.getItem("hub.peekOffUntil") || 0); } catch (e) { return false; } }
+// 인사·말 거는 캐릭터용: 웃는 오리(돼지만 모드면 돼지). 걱정·알림 상황(alert/late)은 기존 그림 유지
+function mascSmile(st, size, always) {
+  const h = masc(st, size); if (mascMode === "pig" || !always && (st === "alert" || st === "late")) return h;
+  return h.replace(/src="[^"]*"/, 'src="/mascot-smile.png"');
+}
 async function mascPeek() {
   setTimeout(mascPeek, (4 + Math.random() * 4) * 60e3);
   if (peekOff() || document.hidden || document.querySelector("dialog[open]") || document.querySelector(".peek,.greet")) return;
@@ -1693,7 +1700,7 @@ async function mascPeek() {
   const right = Math.random() < .5, g = document.createElement("div");
   g.className = "peek"; g.style[right ? "right" : "left"] = (right ? 40 + Math.random() * 200 : 300 + Math.random() * 260) + "px";
   if (right) g.style.flexDirection = "row-reverse";
-  g.innerHTML = `${masc(st, 84)}<div class="bub" ${right ? 'style="border-radius:14px 14px 4px 14px"' : ""}>${esc(txt)}<a data-peekoff="1">오늘은 그만 나오기</a></div>`;
+  g.innerHTML = `${mascSmile(st, 84)}<div class="bub" ${right ? 'style="border-radius:14px 14px 4px 14px"' : ""}>${esc(txt)}<a data-peekoff="1">오늘은 그만 나오기</a></div>`;
   document.body.appendChild(g);
   requestAnimationFrame(() => requestAnimationFrame(() => g.classList.add("up")));
   const bye = () => { g.classList.remove("up"); setTimeout(() => g.remove(), 600); };
@@ -1714,7 +1721,7 @@ async function greetDuck() {
   const h = new Date().getHours(), hi = h < 11 ? "좋은 아침이에요" : h < 14 ? "점심 맛있게 드셨나요" : h < 18 ? "오후도 힘내요" : "늦게까지 수고 많으세요";
   const parts = [over ? `기한 지난 일 ${over}건` : "", td ? `오늘 기한 ${td}건` : "", nm ? `새 메일 ${nm}건` : "", nj ? `새 Jira ${nj}건` : ""].filter(Boolean);
   const g = document.createElement("div"); g.className = "greet"; g.title = "누르면 닫힘";
-  g.innerHTML = `<div class="bub"><b>${hi}!</b>${parts.length ? esc(parts.join(" · ")) + " 있어요." : "급한 일은 없어요. 여유로운 하루 되세요."}</div>${masc(over ? "late" : "", 64)}`;
+  g.innerHTML = `<div class="bub"><b>${hi}!</b>${parts.length ? esc(parts.join(" · ")) + " 있어요." : "급한 일은 없어요. 여유로운 하루 되세요."}</div>${mascSmile(over ? "late" : "", 64, true)}`;
   document.body.appendChild(g);
   const bye = () => { g.classList.add("out"); setTimeout(() => g.remove(), 450); };
   g.addEventListener("click", bye); setTimeout(bye, 7000);
