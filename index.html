@@ -399,11 +399,20 @@ body.gamemode:not(.pjmode) #gamecard { display: block; max-width: 680px; }
 .mtalk { position: fixed; z-index: 60; max-width: 260px; padding: 8px 12px; background: #fff; border: 1px solid var(--line, #d9dee7); border-radius: 12px;
   box-shadow: 0 6px 20px rgba(11,42,91,.16); font-size: 13px; line-height: 1.5; color: #1B1F24; pointer-events: none; animation: duckpop .3s cubic-bezier(.3,1.6,.6,1); }
 .peek { position: fixed; bottom: -120px; z-index: 45; display: flex; align-items: flex-end; gap: 6px; transition: bottom .55s cubic-bezier(.3,1.4,.6,1); }
-.peek.up { bottom: -14px; }
+.peek.up { bottom: 14px; }
 .peek .bub { margin-bottom: 64px; max-width: 260px; padding: 9px 13px; background: #fff; border: 1px solid var(--line, #d9dee7); border-radius: 14px 14px 14px 4px;
   box-shadow: 0 6px 20px rgba(11,42,91,.15); font-size: 13px; line-height: 1.5; color: #1B1F24; }
 .peek .bub a { display: block; margin-top: 4px; font-size: 11.5px; color: var(--muted); cursor: pointer; text-decoration: underline; }
 .peek .masc { cursor: pointer; }
+/* 오른쪽 아래 '웃는 오리 깨우기' 버튼: 졸고 있는 작은 오리, 누르면 바로 튀어나와 한마디 */
+#wakebtn { position: fixed; right: 16px; bottom: 16px; z-index: 44; width: 46px; height: 46px; padding: 4px; border-radius: 50%; cursor: pointer;
+  border: 2px solid #1F6FD1; background: radial-gradient(circle at 50% 55%, #fff 0%, #FFF3C4 70%, #FFE08A 100%); box-shadow: 0 4px 14px rgba(11,42,91,.28);
+  transition: transform .15s, opacity .2s; }
+#wakebtn img { width: 100%; height: 100%; object-fit: contain; filter: saturate(.85); }
+#wakebtn i { position: absolute; top: -6px; right: -4px; font: 800 12px/1 sans-serif; color: #1F6FD1; font-style: normal; animation: wakez 2s ease-in-out infinite; }
+@keyframes wakez { 0%, 100% { transform: translateY(0); opacity: .5; } 50% { transform: translateY(-4px); opacity: 1; } }
+#wakebtn:hover { transform: scale(1.1); } #wakebtn:hover img { filter: none; }
+body:has(.peek, .greet) #wakebtn, .nomasc #wakebtn { opacity: 0; pointer-events: none; }
 /* 말 거는 캐릭터 잘 보이게: 파란 테두리 말풍선 + 꼬리 + 캐릭터 뒤 노란 후광 + 등장 후 한 번 통통 */
 .peek .bub, .greet .bub { position: relative; border: 2px solid #1F6FD1; background: #fff; color: #1B1F24; font-size: 13.5px;
   box-shadow: 0 10px 28px rgba(11,42,91,.30), 0 0 0 5px rgba(31,111,209,.14); }
@@ -413,7 +422,7 @@ body.gamemode:not(.pjmode) #gamecard { display: block; max-width: 680px; }
 .peek.r .bub::after, .greet .bub::after { left: auto; right: -9px; transform: rotate(225deg); }
 .peek .masc, .greet .masc { isolation: isolate; }
 .peek .masc::before, .greet .masc::before { content: ""; position: absolute; inset: -16px -16px -4px; z-index: -1; border-radius: 50%;
-  background: radial-gradient(circle at 50% 55%, rgba(255,210,80,.75) 0%, rgba(255,226,140,.45) 45%, rgba(255,226,140,0) 72%); }
+  background: radial-gradient(circle at 50% 55%, #fff 0%, rgba(255,236,170,.95) 38%, rgba(255,214,90,.55) 58%, rgba(255,214,90,0) 74%); }
 .peek .masc img, .greet .masc img { filter: drop-shadow(0 3px 6px rgba(0,0,0,.28)); }
 .peek.up .bub { animation: bubpop .5s .45s cubic-bezier(.3,1.6,.6,1) both; }
 .greet .bub { animation: bubpop .5s .2s cubic-bezier(.3,1.6,.6,1) both; }
@@ -763,6 +772,27 @@ body.pjmode main { max-width: none !important; }
 .pjatt.saved .muted { color: var(--ok); }
 .app.mini .pjauto { display: none; }
 </style>
+<script>try { document.documentElement.dataset.top = localStorage.getItem("hub.topColor") || "navy"; } catch (e) {}</script>
+<style>
+/* ---------- 상단 바 색 안 (로고 메뉴에서 고름, html[data-top]) — 튀지 않는 색 위주 ---------- */
+html[data-top=slate] .top { background: linear-gradient(90deg, #36404D, #4A5666); }
+html[data-top=charcoal] .top { background: linear-gradient(90deg, #26292F, #363A42); }
+html[data-top=sage] .top { background: linear-gradient(90deg, #3A4A45, #4D5F58); }
+html[data-top=mist] .top { background: linear-gradient(90deg, #4E5D73, #66768C); }
+html[data-top=light] .top { background: #FBFCFD; color: #1B1F24; border-bottom: 1px solid #E2E6EC; box-shadow: 0 1px 3px rgba(16,24,40,.04); }
+html[data-top=light] .top .logo small { opacity: .6; }
+html[data-top=light] .top .logo .masc img { filter: none; }
+html[data-top=light] .modesw { background: #F0F2F5; border-color: #E2E6EC; }
+html[data-top=light] .modesw button { color: #4B5563; }
+html[data-top=light] .modesw button:hover { color: #111827; background: rgba(0,0,0,.05); }
+html[data-top=light] .modesw button[aria-selected="true"] { background: #fff; color: var(--brand); box-shadow: 0 1px 3px rgba(16,24,40,.12); }
+html[data-top=light] .lim { background: #F4F6F9; border-color: #E2E6EC; }
+html[data-top=light] .lim .bar { background: #E2E6EC; }
+html[data-top=light] .lim .bar i { background: #2FA66A; } html[data-top=light] .lim .bar i.warn { background: #E0A100; } html[data-top=light] .lim .bar i.crit { background: #D9503F; }
+.logomenu .toprow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+.logomenu .toprow button { padding: 6px 4px 5px; font-size: 11.5px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.logomenu .toprow i { display: block; width: 100%; height: 14px; border-radius: 4px; border: 1px solid rgba(0,0,0,.08); }
+</style>
 </head>
 <body>
 <header class="top">
@@ -772,6 +802,7 @@ body.pjmode main { max-width: none !important; }
     <button type="button" role="tab" data-mode="tools" aria-selected="false">🧰 업무 도구</button></nav>
   <div class="limits" id="limits"></div>
 </header>
+<button type="button" id="wakebtn" title="웃는 오리 깨우기 — 누르면 나와서 한마디 해요" aria-label="웃는 오리 깨우기" onclick="mascPeek(true)"><img src="/mascot-smile.png" alt="" draggable="false"><i>z</i></button>
 <div class="app">
   <button type="button" class="navtoggle" id="navtoggle" aria-controls="sidenav" aria-expanded="true" aria-label="왼쪽 메뉴 접기" title="메뉴 접기 (Ctrl+B)">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
@@ -1696,15 +1727,22 @@ function logoMenu(ev) {
   let m = document.querySelector(".logomenu"); if (m) { m.remove(); return; }
   m = document.createElement("div"); m.className = "logomenu";
   const LG = [["duck", "오리", "/mascot.png"], ["otter", "해달", "/mascot-otter.png?v=3"]];
+  const TOPC = [["navy", "남색(기존)", "linear-gradient(90deg,#072B66,#0B3D91)"], ["slate", "슬레이트", "linear-gradient(90deg,#36404D,#4A5666)"],
+    ["charcoal", "차콜", "linear-gradient(90deg,#26292F,#363A42)"], ["sage", "세이지", "linear-gradient(90deg,#3A4A45,#4D5F58)"],
+    ["mist", "블루그레이", "linear-gradient(90deg,#4E5D73,#66768C)"], ["light", "밝은 흰색", "#FBFCFD"]];
+  const curTop = document.documentElement.dataset.top || "navy";
   m.innerHTML = `<h5>로고 캐릭터</h5><div class="lgrow">${LG.map(([k, n, src]) => `<button data-lg="${k}" class="${logoChar === k ? "on" : ""}"><img src="${src}" alt="">${n}</button>`).join("")}</div>`
+    + `<h5>상단 바 색</h5><div class="toprow">${TOPC.map(([k, n, bg]) => `<button data-top="${k}" class="${curTop === k ? "on" : ""}"><i style="background:${bg}"></i>${n}</button>`).join("")}</div>`
     + `<h5>화면 곳곳의 캐릭터</h5>${MASC_MODES.map(([k, n]) => `<button data-mm="${k}" class="mm ${mascMode === k ? "on" : ""}">${n}</button>`).join("")}`;
   document.body.appendChild(m);
   m.addEventListener("click", e => {
     e.stopPropagation(); const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.lg) { logoChar = b.dataset.lg; try { localStorage.setItem("hub.logoChar", logoChar); } catch (x) {} }
+    if (b.dataset.top) { document.documentElement.dataset.top = b.dataset.top; try { localStorage.setItem("hub.topColor", b.dataset.top); } catch (x) {}
+      m.querySelectorAll("[data-top]").forEach(x => x.classList.toggle("on", x === b)); return; }
     if (b.dataset.mm) { mascMode = b.dataset.mm; try { localStorage.setItem("hub.mascMode", mascMode); } catch (x) {} for (const k in mascPick) delete mascPick[k];
       duckToast(true, "캐릭터 방식을 바꿨어요 — 새로 고치면 화면 전체에 반영", mascMode === "pig" ? "done" : ""); }
-    mascApply(); m.querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.lg ? x.dataset.lg === logoChar : x.dataset.mm === mascMode));
+    mascApply(); m.querySelectorAll("[data-lg],[data-mm]").forEach(x => x.classList.toggle("on", x.dataset.lg ? x.dataset.lg === logoChar : x.dataset.mm === mascMode));
   });
   setTimeout(() => document.addEventListener("click", () => m.remove(), { once: true }), 0);
 }
@@ -1839,13 +1877,18 @@ function mascSmile(st, size, always) {
   const h = masc(st, size); if (mascMode === "pig" || !always && (st === "alert" || st === "late")) return h;
   return h.replace(/src="[^"]*"/, 'src="/mascot-smile.png"');
 }
-async function mascPeek() {
-  setTimeout(mascPeek, (4 + Math.random() * 4) * 60e3);
-  if (peekOff() || document.hidden || document.querySelector("dialog[open]") || document.querySelector(".peek,.greet")) return;
+// 깨웠을 때(강제 호출) 하는 아무 말
+const WAKE_LINES = ["불렀어요? 🙂", "앗, 졸고 있었는데 들켰네요!", "저 여기 있어요~", "잠깐 기지개 좀 켜고요… 으쌰!", "무슨 일이에요? 같이 봐요!",
+  "물 한 잔 마시고 하는 건 어때요?", "오늘도 잘하고 있어요 👍", "심심하면 왼쪽 '톡톡 잡기' 한 판?", "어깨 한 번 쭉 펴 볼까요?", "헤헤, 또 불러 주세요!"];
+async function mascPeek(force) {
+  if (!force) setTimeout(mascPeek, (4 + Math.random() * 4) * 60e3);
+  if (!force && (peekOff() || document.hidden || document.querySelector("dialog[open]") || document.querySelector(".peek,.greet"))) return;
   if (document.documentElement.classList.contains("nomasc")) return;
-  const [st, txt] = mascPickLine(await mascLines());
-  const right = Math.random() < .5, g = document.createElement("div");
-  g.className = "peek"; g.style[right ? "right" : "left"] = (right ? 40 + Math.random() * 200 : 300 + Math.random() * 260) + "px";
+  if (force) document.querySelectorAll(".peek,.greet").forEach(e => e.remove());
+  let [st, txt] = mascPickLine(await mascLines());
+  if (force && Math.random() < .55) [st, txt] = ["", WAKE_LINES[Math.random() * WAKE_LINES.length | 0]];
+  const right = force || Math.random() < .5, g = document.createElement("div");
+  g.className = "peek"; g.style[right ? "right" : "left"] = (force ? 70 : right ? 40 + Math.random() * 200 : 300 + Math.random() * 260) + "px";
   if (right) { g.style.flexDirection = "row-reverse"; g.classList.add("r"); }
   g.innerHTML = `${mascSmile(st, 84, true)}<div class="bub" ${right ? 'style="border-radius:14px 14px 4px 14px"' : ""}>${esc(txt)}<a data-peekoff="1">오늘은 그만 나오기</a></div>`;
   document.body.appendChild(g);
