@@ -27,6 +27,10 @@ TALK = "https://talk.worksmobile.com/"
 KEEP_DAYS = 7
 FIRST_HOURS = 24      # 처음 실행 때 거슬러 읽는 시간
 CLS = ("reply", "todo", "info")
+MINE = ("mine", "watch", "none")   # 내 업무 / 알아 두면 좋음 / 확실히 신경 안 써도 됨
+MINE_RULE = ("- mine(내 업무 여부): mine = {me}님 담당 업무이거나 {me}님이 직접 대응·결정·작성해야 하는 것(reply/todo 는 대부분 mine). "
+             "none = 확실히 {me}님 업무가 아니고 신경 쓰지 않아도 되는 것(다른 부서·다른 팀원 담당 건, 대량 공지, 자동 알림, 관련 없는 프로젝트, 이미 끝난 일). "
+             "watch = 그 사이(담당 프로젝트 소식이라 알아 두면 좋은 참고 등). 확신이 없으면 watch — none 은 확실할 때만\n")
 
 
 def jload(p, d):
@@ -158,7 +162,9 @@ def classify(items, me, log, email=""):
     prompt = (f"당신은 코웨이 IoT기획팀 {me}님의 업무 비서입니다. 아래는 마지막 확인 이후 새로 온 메일과 네이버웍스 메신저 대화입니다.\n"
               "각 항목을 하나씩 판단해 JSON 배열만 출력하세요(설명 없이). 원소: "
               '{"id": 항목 id, "cls": "reply"|"todo"|"info"|"private", "summary": 한 줄 요약(존댓말, 60자 이내), '
-              '"why": 그렇게 나눈 이유(25자 이내), "project": 관련 프로젝트 이름 또는 "", "due": "YYYY-MM-DD" 또는 ""}\n'
+              '"why": 그렇게 나눈 이유(25자 이내), "project": 관련 프로젝트 이름 또는 "", "due": "YYYY-MM-DD" 또는 "", '
+              '"mine": "mine"|"watch"|"none"}\n'
+              + MINE_RULE.format(me=me) +
               f"- {me}님 메일 주소: {email or '모름'}. 메일의 '받는 사람'에 이 주소가 있으면 {me}님에게 직접 온 메일, '참조'에만 있으면 참조\n"
               f"- 메신저 대화에서 '나:'로 시작하는 줄은 {me}님이 보낸 메시지. 마지막 질문·요청에 {me}님이 이미 답했으면 info\n"
               f"- reply: {me}님에게(직접 수신·이름 호명·@태그·1:1 대화) 묻거나 회신·확인·의견·자료를 요청했는데 아직 {me}님 답이 없는 것\n"
@@ -212,6 +218,10 @@ def refresh(srcs=("mail", "msg"), fresh_msg=True, log=print):
     new = [x for x in new if x["id"] not in have]
     cls = classify(new, me, log, email) if new else {}
     progress(94, "정리하는 중")
+    try:
+        backfill_mine(log)  # 예전 항목 중 '내 업무' 판단이 없는 것 (보통 0건)
+    except Exception as e:  # noqa: BLE001
+        log(f"내 업무 판단 실패: {e}")
     added = 0
     for it in new:
         c = cls.get(it["id"], {})
@@ -219,7 +229,7 @@ def refresh(srcs=("mail", "msg"), fresh_msg=True, log=print):
         if k == "private":  # 사적 대화: 내용은 남기지 않는다
             old.append({"id": it["id"], "src": it["src"], "at": it["at"], "cls": "private"})
             continue
-        it.update(cls=k, summary=(c.get("summary") or it["title"])[:120], why=(c.get("why") or "")[:60],
+        it.update(mine=c.get("mine") if c.get("mine") in MINE else ("mine" if k != "info" else "watch"), cls=k, summary=(c.get("summary") or it["title"])[:120], why=(c.get("why") or "")[:60],
                   project=c.get("project") or "", due=c.get("due") if re.fullmatch(r"\d{4}-\d\d-\d\d", c.get("due") or "") else "",
                   done=False, found=now())
         it["text"] = it["text"][:600]  # 화면 미리보기용으로만 짧게
@@ -236,12 +246,43 @@ def refresh(srcs=("mail", "msg"), fresh_msg=True, log=print):
     return added, errs
 
 
+def backfill_mine(log=print):
+    """'내 업무' 판단(mine)이 없는 예전 항목만 Claude 로 한 번 판단해 채운다"""
+    items = jload(ITEMS, [])
+    todo = [x for x in items if x.get("cls") != "private" and x.get("mine") not in MINE]
+    if not todo:
+        return 0
+    me = (mt.whoami() or {}).get("name") or "나"
+    rows = [f"### {x['id']} | {'메일' if x['src'] == 'mail' else '메신저'} | 분류 {x['cls']} | 보낸 사람 {x.get('from', '')} | "
+            f"받는 사람 {x.get('to', '')[:150]} | 참조 {x.get('cc', '')[:150]} | 제목 {x.get('title', '')}\n요약: {x.get('summary', '')} / 이유: {x.get('why', '')}\n{(x.get('text') or '')[:300]}"
+            for x in todo]
+    prompt = (f"당신은 코웨이 IoT기획팀 {me}님의 업무 비서입니다. 아래 메일·메신저 항목마다 {me}님 업무인지 판단해 "
+              'JSON 배열만 출력하세요(설명 없이). 원소: {"id": 항목 id, "mine": "mine"|"watch"|"none"}\n'
+              + MINE_RULE.format(me=me) + "\n" + "\n\n".join(rows))
+    r = sd.run_claude(prompt, "sonnet", "IoT업무봇: 메일·메신저 내 업무 판단")
+    m = re.search(r"\[.*\]", (r.get("result") or ""), re.S)
+    try:
+        got = {a["id"]: a.get("mine") for a in json.loads(m.group(0)) if isinstance(a, dict)} if m else {}
+    except ValueError:
+        got = {}
+    n = 0
+    for x in todo:
+        v = got.get(x["id"])
+        if v in MINE:
+            x["mine"] = v
+            n += 1
+    jsave(ITEMS, items)
+    log(f"내 업무 판단 {n}/{len(todo)}건")
+    return n
+
+
 # ---------- 화면 ----------
 def board():
     items = [x for x in jload(ITEMS, []) if x.get("cls") != "private"]
     items.sort(key=lambda x: x.get("at", ""), reverse=True)
     st = jload(STATE, {})
     cnt = {k: sum(1 for x in items if x["cls"] == k and not x.get("done")) for k in CLS}
+    cnt["mine"] = sum(1 for x in items if x.get("mine") == "mine" and not x.get("done"))
     return {"items": items, "counts": cnt, "last_run": st.get("last_run"), "last_check": st.get("last_check"),
             "archive_at": (jload(os.path.join(ARCHIVE, "state.json"), {}) or {}).get("at", "")}
 

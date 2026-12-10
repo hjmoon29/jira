@@ -814,6 +814,12 @@ body.pjmode main { max-width: none !important; }
 .ibcard{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;background:var(--panel);padding:10px 12px;margin:0 0 8px}
 .ibcard.reply{border-left-color:#C2412D}.ibcard.todo{border-left-color:#A86B00}.ibcard.info{border-left-color:#9AA5B4}
 .ibcard.done{opacity:.55}
+.ibcard.mine{background:#F2F7FF;box-shadow:inset 0 0 0 1px #BCD3F5}
+.ibcard.notmine{opacity:.5;filter:grayscale(.6);transition:opacity .15s}
+.ibcard.notmine:hover,.ibcard.notmine:focus-within{opacity:.9;filter:none}
+.ibcard.notmine .ibsum{font-weight:500}
+.ibchip.mine{background:var(--accent);color:#fff;font-weight:700}
+.ibchip.nm{background:transparent;border:1px dashed #B8C0CC;color:var(--muted)}
 .ibhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
 .ibsrc{display:inline-flex;align-items:center;gap:4px;font-weight:600;color:var(--fg)}
 .ibsrc svg{width:15px;height:15px}
@@ -962,6 +968,7 @@ const ICON_PATHS = {
   "sync": '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/>',
   "game-run": '<path d="M3 20h18"/><path d="M9 20v-6M17 20v-6"/><path d="M7.5 14h11"/><path d="M3 8h5M2 11h4"/><circle cx="12" cy="6.5" r="2.5"/>',
   "game-tap": '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2"/>',
+  "inbox": '<path d="M3 7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m3.5 6.5 6.5 4.5 6.5-4.5"/><path d="M19.5 10.5h.5a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-.5v2.5l-3-2.5H12a1.5 1.5 0 0 1-1.5-1.5"/>',
   "tc-writer": '<path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 15h9"/>'
 };
 const icon = b => ICON_PATHS[b.id]
@@ -2374,7 +2381,7 @@ function ibAutoOn() { try { return localStorage.getItem("hub.ibAuto") === "1"; }
 function renderInbox(d) {
   ibData = d || ibData || { items: [], counts: {} };
   const c = ibData.counts || {}, all = ibData.items || [];
-  const list = all.filter(x => (ibShowDone || !x.done) && (ibFilter === "all" || x.cls === ibFilter));
+  const list = all.filter(x => (ibShowDone || !x.done) && (ibFilter === "all" || (ibFilter === "mine" ? x.mine === "mine" : x.cls === ibFilter)));
   const tab = (k, l, n) => `<button type="button" data-ibf="${k}" class="${ibFilter === k ? "on" : ""}">${l}${n != null ? `<b>${n}</b>` : ""}</button>`;
   const md = s => s ? s.slice(5).replace("-", "/") : "";
   const card = x => {
@@ -2384,8 +2391,9 @@ function renderInbox(d) {
       mail ? `<button type="button" data-ib="draft" data-id="${id}">${x.draft ? "답장 초안 다시 만들기" : "답장 초안 만들기"}</button>` : "",
       x.task ? `<span class="ibchip">내 할 일에 있음</span>` : `<button type="button" data-ib="task" data-id="${id}">내 할 일에 넣기</button>`,
       `<button type="button" data-ib="done" data-id="${id}" data-v="${x.done ? "false" : "true"}">${x.done ? "다시 보기" : "확인 완료"}</button>`].join("");
-    return `<div class="ibcard ${x.cls}${x.done ? " done" : ""}">
-      <div class="ibhead"><span class="ibsrc">${IB_ICON[x.src] || ""}${mail ? "메일" : "메신저"}</span><span class="ibchip cls-${x.cls}">${IB_CLS[x.cls] || ""}</span>
+    const mine = x.mine === "mine", none = x.mine === "none";
+    return `<div class="ibcard ${x.cls}${x.done ? " done" : ""}${mine ? " mine" : ""}${none ? " notmine" : ""}"${none ? ' title="내 업무가 아니라 신경 쓰지 않아도 되는 소식이에요"' : ""}>
+      <div class="ibhead"><span class="ibsrc">${IB_ICON[x.src] || ""}${mail ? "메일" : "메신저"}</span>${mine ? '<span class="ibchip mine">★ 내 업무</span>' : ""}<span class="ibchip cls-${x.cls}">${IB_CLS[x.cls] || ""}</span>${none ? '<span class="ibchip nm">신경 안 써도 됨</span>' : ""}
         ${mail && x.unread ? '<span class="ibchip new">안 읽음</span>' : ""}${x.project ? `<span class="ibchip">${esc(x.project)}</span>` : ""}${x.due ? `<span class="ibchip due">기한 ${md(x.due)}</span>` : ""}
         <span>${esc(x.from || "")}</span><span>· ${esc(md(x.at.slice(0, 10)) + " " + x.at.slice(11))}</span>${!mail && x.count ? `<span>· 새 메시지 ${x.count}건</span>` : ""}</div>
       <div class="ibsum">${esc(x.summary || x.title)}</div>
@@ -2394,7 +2402,7 @@ function renderInbox(d) {
       ${x.draft ? `<div class="ibdraft"><textarea readonly>${esc(x.draft)}</textarea><div class="ibacts"><button type="button" data-ibcopy>초안 복사</button><a href="${esc(x.link)}" target="_blank" rel="noopener">Gmail에서 답장하기</a><span class="ibsub">초안만 만들었어요. 보내기는 직접 해 주세요.</span></div></div>` : ""}
       <div class="ibacts">${acts}</div></div>`;
   };
-  return `<div class="ibtabs">${tab("all", "전체", (c.reply || 0) + (c.todo || 0) + (c.info || 0))}${tab("reply", "답장 필요", c.reply || 0)}${tab("todo", "할 일", c.todo || 0)}${tab("info", "참고", c.info || 0)}
+  return `<div class="ibtabs">${tab("all", "전체", (c.reply || 0) + (c.todo || 0) + (c.info || 0))}${tab("mine", "★ 내 업무", c.mine || 0)}${tab("reply", "답장 필요", c.reply || 0)}${tab("todo", "할 일", c.todo || 0)}${tab("info", "참고", c.info || 0)}
     <span class="sp"></span><label><input type="checkbox" data-ibdone ${ibShowDone ? "checked" : ""}>확인 완료도 보기</label>
     <label class="ibauto"><input type="checkbox" data-ibauto ${ibAutoOn() ? "checked" : ""}>30분마다 자동 확인</label></div>
     <p class="ibmeta">마지막 확인 ${esc(ibData.last_run || "아직 없음")}${ibData.archive_at ? ` · 메신저 받아 둔 시각 ${esc(ibData.archive_at.replace("T", " ").slice(0, 16))}` : ""} · 최근 7일 보관 · 사적인 대화는 표시하지 않아요</p>
@@ -2942,7 +2950,7 @@ async function loadLimits() {  // 상단 바: 계정 전체 5시간·주간 한�
   const r = await api("/api/limits").catch(() => null);
   const cards = (r && r.data && r.data.cards || []).filter(c => c.gauge);
   const hi = Math.max(0, ...cards.map(c => Number(c.value) || 0)); mascLimitHi = hi;
-  $("limits").innerHTML = (hi >= 70 ? `<span title="${hi >= 90 ? "한도가 거의 찼어요" : "한도를 70% 넘게 썼어요"}">${masc(hi >= 90 ? "alert" : "late", 30)}</span>` : "") + cards.map(c => {
+  $("limits").innerHTML = cards.map(c => {
     const v = Number(c.value) || 0, lv = v >= 90 ? "crit" : v >= 70 ? "warn" : "";
     return `<div class="lim" title="${esc(c.sub || "")}">${esc(c.label.replace(" 한도", ""))} <b>${esc(c.value)}%</b><span class="bar"><i class="${lv}" style="width:${Math.min(v, 100)}%"></i></span><span class="sub">${esc((c.sub || "").replace("리셋 ", "↻ "))}</span></div>`;
   }).join("");
