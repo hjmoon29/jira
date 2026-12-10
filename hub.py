@@ -313,6 +313,31 @@ def auto_sync_loop():
         time.sleep(AUTO_SYNC_MIN * 60)
 
 
+def watch_loop():
+    """bot.json 에 "watch": {"action": …, "every": 초} 가 있는 봇의 감시 기능을 주기적으로 조용히 실행 (예: 회의록 작성 — 클로바노트 대본 감지)"""
+    time.sleep(20)
+    while True:
+        for b in load_bots():
+            w = b.get("watch") or {}
+            if not w.get("action"):
+                continue
+            last = WATCH_AT.get(b["id"], 0)
+            if time.time() - last < int(w.get("every") or 120):
+                continue
+            WATCH_AT[b["id"]] = time.time()
+            adapter = os.path.join(BOTS, b["id"], "adapter.py")
+            try:
+                kw = {"creationflags": 0x08000000} if os.name == "nt" else {}
+                subprocess.run([sys.executable, "-I", "-X", "utf8", adapter, w["action"]], input="{}", capture_output=True,
+                               text=True, encoding="utf-8", cwd=os.path.dirname(adapter), timeout=300, **kw)
+            except Exception:  # noqa: BLE001
+                pass
+        time.sleep(15)
+
+
+WATCH_AT = {}
+
+
 def history(limit=30):
     try:
         lines = open(HISTORY, encoding="utf-8").read().splitlines()[-limit:]
@@ -534,6 +559,7 @@ def main():
     if DATA_SYNC_MIN > 0:
         threading.Thread(target=data_sync_loop, daemon=True).start()
         print(f"데이터 동기화: {DATA_SYNC_MIN}분마다·봇 실행 직후 runs/ 를 Google Drive 'IoT업무봇/runs' 와 맞춤 (끄려면 BOT_HUB_DATA_SYNC_MIN=0)")
+    threading.Thread(target=watch_loop, daemon=True).start()  # 봇 감시 기능 (회의록: 클로바노트 대본 자동 감지)
     if AUTO_SYNC_MIN > 0:
         threading.Thread(target=auto_sync_loop, daemon=True).start()
         print(f"자동 동기화: {AUTO_SYNC_MIN}분마다 Git 저장소와 맞춤 (끄려면 BOT_HUB_AUTO_SYNC_MIN=0)")

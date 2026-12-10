@@ -330,3 +330,113 @@ def delete(jid):
     if job["status"] in ("queued", "transcribing", "drafting"):
         raise BotError("진행 중인 작업은 끝난 뒤 삭제할 수 있습니다")
     shutil.rmtree(jdir(jid))
+
+
+# ---------- 클로바노트 대본 자동 감지 ----------
+# 다운로드 폴더(설정 watch_dirs 로 추가 가능)에 새로 생긴 클로바노트 대본 txt 를 찾아 회의록 작업을 자동으로 시작한다.
+# - 처음 켠 시각 이후에 생긴 파일만 (예전 파일은 건드리지 않음), 같은 파일은 한 번만
+# - '화자 + 시각' 줄이 3개 이상인 클로바노트 형식만 — 업무메모(업무내용 txt) 등 다른 txt 는 열어 보기만 하고 무시
+# - 원본은 그대로 두고 사본으로 작업. 위키 게시는 사람이 미리보기 보고 직접
+WATCH_STATE = os.path.join(DIR, "clova_watch.json")
+CLOVA_LINE = re.compile(r"^\s*(\S[^\n]{0,30}?)\s+(\d{1,2}:)?\d{1,2}:\d{2}\s*$", re.M)
+SKIP_NAME = re.compile(r"업무내용|비번|password|계정", re.I)
+
+
+def watch_dirs():
+    c = cfg()
+    ds = [os.path.join(os.path.expanduser("~"), "Downloads")] + [os.path.expanduser(x) for x in (c.get("watch_dirs") or [])]
+    return [d for d in dict.fromkeys(ds) if os.path.isdir(d)]
+
+
+def is_clova(text):
+    """클로바노트 대본: '참석자 1 00:12' 처럼 화자 뒤에 시각만 있는 줄이 3개 이상"""
+    hits = [m for m in CLOVA_LINE.finditer(text[:200000]) if not re.fullmatch(r"[\d:.\s]+", m.group(1))]
+    return len(hits) >= 3
+
+
+def clova_meta(text, name):
+    """제목(첫 줄 또는 파일 이름)·날짜(머리말 'YYYY.MM.DD')"""
+    lines = [x.strip() for x in text.splitlines() if x.strip()]
+    title = re.sub(r"\.(m4a|mp3|wav|txt)$", "", lines[0] if lines else "", flags=re.I) if lines and not CLOVA_LINE.match(lines[0]) else ""
+    title = title or os.path.splitext(name)[0]
+    m = re.search(r"(20\d\d)[.\-/ ]\s?(\d{1,2})[.\-/ ]\s?(\d{1,2})", "\n".join(lines[:4]))
+    date = f"{m.group(1)}-{int(m.group(2)):02d}-{int(m.group(3)):02d}" if m else time.strftime("%Y-%m-%d")
+    return title[:80], date
+
+
+def notify(title, text):
+    try:
+        if sys.platform == "win32":
+            import html
+            esc = lambda s: html.escape(s).replace("'", "''")
+            ps1 = ("[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null;"
+                   "[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null;"
+                   f"$x = New-Object Windows.Data.Xml.Dom.XmlDocument; $x.LoadXml('<toast><visual><binding template=\"ToastGeneric\"><text>{esc(title)}</text><text>{esc(text)}</text></binding></visual></toast>');"
+                   "$app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe';"
+                   "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($app).Show([Windows.UI.Notifications.ToastNotification]::new($x))")
+            subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps1],
+                           creationflags=0x08000000, timeout=60)
+        elif sys.platform == "darwin":
+            q = lambda s: s.replace("\\", "\\\\").replace('"', '\\"')
+            subprocess.run(["osascript", "-e", f'display notification "{q(text)}" with title "{q(title)}"'], timeout=30)
+    except Exception:  # noqa: BLE001  알림 실패는 무시
+        pass
+
+
+def watch_clova(log=print):
+    c = cfg()
+    if c.get("clova_watch") is False:
+        return []
+    os.makedirs(DIR, exist_ok=True)
+    try:
+        st = json.load(open(WATCH_STATE, encoding="utf-8"))
+    except (OSError, ValueError):
+        st = {}
+    import platform
+    host = platform.node() or "pc"
+    me = st.setdefault(host, {"since": time.time(), "seen": {}})  # PC 마다 따로 (runs/ 가 Drive 로 두 PC 에 공유됨)
+    started, now = [], time.time()
+    for d in watch_dirs():
+        for name in os.listdir(d):
+            p = os.path.join(d, name)
+            if not name.lower().endswith(".txt") or SKIP_NAME.search(name) or not os.path.isfile(p):
+                continue
+            try:
+                s = os.stat(p)
+            except OSError:
+                continue
+            key = f"{p}|{s.st_size}|{int(s.st_mtime)}"
+            if s.st_mtime < me["since"] or key in me["seen"] or now - s.st_mtime < 10 or s.st_size > 5_000_000:
+                continue  # 감지 켜기 전 파일 · 이미 본 파일 · 아직 내려받는 중 · 너무 큰 파일
+            me["seen"][key] = "skip"
+            try:
+                raw = open(p, "rb").read()
+                text = next((raw.decode(e) for e in ("utf-8-sig", "cp949", "utf-16") if _dec_ok(raw, e)), "")
+            except OSError:
+                continue
+            if not is_clova(text):
+                continue
+            os.makedirs(UPLOADS, exist_ok=True)
+            tmp = os.path.join(UPLOADS, f"clova_{int(now)}_{len(started)}.txt")
+            open(tmp, "w", encoding="utf-8").write(text)
+            title, date = clova_meta(text, name)
+            job = start({"audio": tmp, "audio_name": name, "title": title, "date": date,
+                         "notes": "클로바노트 대본(화자 구분 포함)에서 자동 시작"})
+            job["auto_from"] = p
+            save(job)
+            me["seen"][key] = job["id"]
+            started.append(job)
+            log(f"클로바노트 대본 감지 → 회의록 작업 {job['id']} ({name})")
+            notify("IoT업무봇 · 회의록 작성 시작", f"클로바노트 대본 '{name}'으로 회의록을 만들고 있어요. 끝나면 회의록 작성 화면에서 확인하세요.")
+    if len(me["seen"]) > 2000:
+        me["seen"] = dict(list(me["seen"].items())[-1000:])
+    json.dump(st, open(WATCH_STATE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    return started
+
+
+def _dec_ok(raw, enc):
+    try:
+        raw.decode(enc)
+        return True
+    except UnicodeDecodeError:
+        return False

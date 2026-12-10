@@ -1136,7 +1136,8 @@ const recMs = () => rec ? (rec.paused ? rec.pauseAt : Date.now()) - rec.t0 - rec
 function recHTML(name) {
   if (!navigator.mediaDevices || !window.MediaRecorder) return `<div class="help">이 브라우저는 바로 녹음을 지원하지 않아요. 파일을 첨부해 주세요.</div>`;
   if (!rec) return `<div class="recbox"><button type="button" class="btn rec" data-rec="start" data-recf="${esc(name)}"><i class="rdot"></i>녹음 시작</button>
-    <span class="help" style="margin:0">회의를 마치면 [끝내고 회의록 만들기]를 누르세요. 녹음 중에는 이 창을 닫지 마세요.</span></div>`;
+    <a class="btn" href="https://clovanote.naver.com/" target="clovanote" rel="noopener" title="클로바노트 웹을 엽니다. 녹음 후 대본을 txt로 내보내면(다운로드 폴더) 업무봇이 2분 안에 알아서 회의록 작성을 시작합니다">클로바노트에서 녹음 ↗</a>
+    <span class="help" style="margin:0">업무봇 녹음: 회의를 마치면 [끝내고 회의록 만들기]. 클로바노트: 녹음 후 대본을 txt로 내보내면 자동으로 시작돼요.</span></div>`;
   return `<div class="recbox on${rec.paused ? " paused" : ""}" role="status"><i class="rdot"></i><b class="rtime">${recFmt(recMs())}</b><span class="rlbl">${rec.paused ? "일시정지" : "녹음 중"}</span>
     <span class="rlev"><i></i></span>
     <button type="button" class="btn" data-rec="${rec.paused ? "resume" : "pause"}">${rec.paused ? "▶ 이어서 녹음" : "❚❚ 일시정지"}</button>

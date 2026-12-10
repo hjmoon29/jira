@@ -96,9 +96,14 @@ def settings_init(q):
     out(ok=True, quiet=True, data={"values": {"parent": c.get("parent", ""), "glossary": c.get("glossary", "")}})
 
 
+def watch(q):
+    js = mn.watch_clova()
+    out(ok=True, quiet=True, text=f"클로바노트 대본 {len(js)}건 시작" if js else "새 대본 없음")
+
+
 if __name__ == "__main__":
     action = sys.argv[1] if len(sys.argv) > 1 else ""
     q = json.loads(sys.stdin.read() or "{}")
     fn = {"start": start, "jobs": jobs, "open": open_, "revise": revise, "publish": publish, "retry": retry, "delete": delete,
-          "init": init, "settings": settings, "settings_init": settings_init}.get(action)
+          "init": init, "watch": watch, "settings": settings, "settings_init": settings_init}.get(action)
     fn(q) if fn else out(ok=False, text="알 수 없는 기능")
