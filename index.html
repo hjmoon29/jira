@@ -2386,7 +2386,9 @@ function renderInbox(d) {
   const md = s => s ? s.slice(5).replace("-", "/") : "";
   const card = x => {
     const mail = x.src === "mail", id = esc(x.id);
-    const acts = [mail ? `<a href="${esc(x.link)}" target="_blank" rel="noopener" class="pri">Gmail에서 열기</a>` : `<a href="${esc(x.link)}" target="_blank" rel="noopener" class="pri">대화방 열기</a>`,
+    const acts = [mail ? `<a href="${esc(x.link)}" target="_blank" rel="noopener" class="pri">Gmail에서 열기</a>` : /^https:\/\/talk\.worksmobile\.com\/?(#\/?)?$/.test(x.link || "") || !x.link
+        ? `<button type="button" class="pri" data-ibroom="${esc(x.room || x.title || "")}" title="네이버웍스 웹 메신저는 대화방별 주소가 없어 방 이름을 복사해 드려요. 메신저 왼쪽 위 검색창에 붙여넣기(Ctrl+V) 하세요">대화방 열기 (방 이름 복사)</button>`
+        : `<a href="${esc(x.link)}" target="_blank" rel="noopener" class="pri">대화방 열기</a>`,
       mail && x.unread ? `<button type="button" data-ib="read" data-id="${id}">읽음 처리</button>` : "",
       mail ? `<button type="button" data-ib="draft" data-id="${id}">${x.draft ? "답장 초안 다시 만들기" : "답장 초안 만들기"}</button>` : "",
       x.task ? `<span class="ibchip">내 할 일에 있음</span>` : `<button type="button" data-ib="task" data-id="${id}">내 할 일에 넣기</button>`,
@@ -2412,6 +2414,10 @@ document.addEventListener("click", async e => {
   const f = e.target.closest("[data-ibf]");
   if (f) { ibFilter = f.dataset.ibf; try { localStorage.setItem("hub.ibFilter", ibFilter); } catch (x) {} $("result").innerHTML = renderInbox(); return; }
   if (e.target.closest("[data-ibcopy]")) { const t = e.target.closest(".ibdraft").querySelector("textarea"); try { await navigator.clipboard.writeText(t.value); e.target.textContent = "복사했어요"; } catch (x) { t.select(); } return; }
+  const rb = e.target.closest("[data-ibroom]");
+  if (rb) { const room = rb.dataset.ibroom; try { await navigator.clipboard.writeText(room); } catch (x) {}
+    window.open("https://talk.worksmobile.com/", "worksTalk");
+    rb.textContent = `'${room.length > 18 ? room.slice(0, 18) + "…" : room}' 복사함 — 메신저 검색창에 Ctrl+V`; setTimeout(() => { rb.textContent = "대화방 열기 (방 이름 복사)"; }, 6000); return; }
   const b = e.target.closest("[data-ib]"); if (!b) return;
   const a = b.dataset.ib, params = { id: b.dataset.id }; if (a === "done") params.done = b.dataset.v;
   b.disabled = true; const t0 = b.textContent; if (a === "draft") b.textContent = "초안 만드는 중… (30초쯤)";
