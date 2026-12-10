@@ -30,7 +30,8 @@ CLS = ("reply", "todo", "info")
 MINE = ("mine", "watch", "none")   # 내 업무 / 알아 두면 좋음 / 확실히 신경 안 써도 됨
 MINE_RULE = ("- mine(내 업무 여부): mine = {me}님 담당 업무이거나 {me}님이 직접 대응·결정·작성해야 하는 것(reply/todo 는 대부분 mine). "
              "none = 확실히 {me}님 업무가 아니고 신경 쓰지 않아도 되는 것(다른 부서·다른 팀원 담당 건, 대량 공지, 자동 알림, 관련 없는 프로젝트, 이미 끝난 일). "
-             "watch = 그 사이(담당 프로젝트 소식이라 알아 두면 좋은 참고 등). 확신이 없으면 watch — none 은 확실할 때만\n")
+             "watch = 그 사이(담당 프로젝트 소식이라 알아 두면 좋은 참고 등). 확신이 없으면 watch — none 은 확실할 때만. "
+             "{me}님 담당 프로젝트({projs})와 그 제품·모델(BASH53 등 좌욕스파 비데, 아이콘 프로, 엘리트 빌트인, 대만향 비데)에 관한 소식은 절대 none 이 아니다(최소 watch)\n")
 
 
 def jload(p, d):
@@ -136,9 +137,18 @@ def fetch_messenger(since, log):
         key = hashlib.sha1(f"{room}|{last:%Y-%m-%d %H:%M}|{len(ms)}".encode()).hexdigest()[:16]
         out.append({"id": f"msg:{key}", "src": "msg", "room": room, "at": f"{last:%Y-%m-%d %H:%M}",
                     "from": ", ".join(sorted({m.get('who') for _, m in others if m.get('who')}))[:80],
-                    "title": room, "count": len(others), "link": TALK, "text": mt.clip("\n".join(lines), 2500)})
+                    "title": room, "count": len(others), "link": room_link(room), "text": mt.clip("\n".join(lines), 2500)})
     log(f"메신저 대화방 {len(out)}개 (새 메시지 {sum(x['count'] for x in out)}건)")
     return out
+
+
+def room_link(room):
+    """대화방 주소 — 메신저 읽기(아침 루틴)가 방을 열 때 기억해 둔 주소. 없으면(아직 안 읽은 방) 메신저 첫 화면"""
+    try:
+        u = (json.load(open(os.path.join(ARCHIVE, "rooms.json"), encoding="utf-8")).get(room) or {}).get("url") or ""
+    except (OSError, ValueError, AttributeError):
+        u = ""
+    return u if u.startswith(TALK) and u.rstrip("/") != TALK.rstrip("/") else TALK
 
 
 # ---------- Claude 분류 ----------
@@ -164,7 +174,7 @@ def classify(items, me, log, email=""):
               '{"id": 항목 id, "cls": "reply"|"todo"|"info"|"private", "summary": 한 줄 요약(존댓말, 60자 이내), '
               '"why": 그렇게 나눈 이유(25자 이내), "project": 관련 프로젝트 이름 또는 "", "due": "YYYY-MM-DD" 또는 "", '
               '"mine": "mine"|"watch"|"none"}\n'
-              + MINE_RULE.format(me=me) +
+              + MINE_RULE.format(me=me, projs=', '.join(projs) or '없음') +
               f"- {me}님 메일 주소: {email or '모름'}. 메일의 '받는 사람'에 이 주소가 있으면 {me}님에게 직접 온 메일, '참조'에만 있으면 참조\n"
               f"- 메신저 대화에서 '나:'로 시작하는 줄은 {me}님이 보낸 메시지. 마지막 질문·요청에 {me}님이 이미 답했으면 info\n"
               f"- reply: {me}님에게(직접 수신·이름 호명·@태그·1:1 대화) 묻거나 회신·확인·의견·자료를 요청했는데 아직 {me}님 답이 없는 것\n"
@@ -229,7 +239,7 @@ def refresh(srcs=("mail", "msg"), fresh_msg=True, log=print):
         if k == "private":  # 사적 대화: 내용은 남기지 않는다
             old.append({"id": it["id"], "src": it["src"], "at": it["at"], "cls": "private"})
             continue
-        it.update(mine=c.get("mine") if c.get("mine") in MINE else ("mine" if k != "info" else "watch"), cls=k, summary=(c.get("summary") or it["title"])[:120], why=(c.get("why") or "")[:60],
+        it.update(mine="mine" if k != "info" else (c.get("mine") if c.get("mine") in MINE else "watch"), cls=k, summary=(c.get("summary") or it["title"])[:120], why=(c.get("why") or "")[:60],
                   project=c.get("project") or "", due=c.get("due") if re.fullmatch(r"\d{4}-\d\d-\d\d", c.get("due") or "") else "",
                   done=False, found=now())
         it["text"] = it["text"][:600]  # 화면 미리보기용으로만 짧게
@@ -258,7 +268,7 @@ def backfill_mine(log=print):
             for x in todo]
     prompt = (f"당신은 코웨이 IoT기획팀 {me}님의 업무 비서입니다. 아래 메일·메신저 항목마다 {me}님 업무인지 판단해 "
               'JSON 배열만 출력하세요(설명 없이). 원소: {"id": 항목 id, "mine": "mine"|"watch"|"none"}\n'
-              + MINE_RULE.format(me=me) + "\n" + "\n\n".join(rows))
+              + MINE_RULE.format(me=me, projs=", ".join(project_names()) or "없음") + "\n" + "\n\n".join(rows))
     r = sd.run_claude(prompt, "sonnet", "IoT업무봇: 메일·메신저 내 업무 판단")
     m = re.search(r"\[.*\]", (r.get("result") or ""), re.S)
     try:
@@ -269,7 +279,7 @@ def backfill_mine(log=print):
     for x in todo:
         v = got.get(x["id"])
         if v in MINE:
-            x["mine"] = v
+            x["mine"] = "mine" if x.get("cls") in ("reply", "todo") else v  # 답장 필요·할 일은 항상 내 업무
             n += 1
     jsave(ITEMS, items)
     log(f"내 업무 판단 {n}/{len(todo)}건")
@@ -279,6 +289,9 @@ def backfill_mine(log=print):
 # ---------- 화면 ----------
 def board():
     items = [x for x in jload(ITEMS, []) if x.get("cls") != "private"]
+    for x in items:  # 저장 뒤에 알게 된 대화방 주소도 반영
+        if x.get("src") == "msg" and x.get("link") == TALK:
+            x["link"] = room_link(x.get("room") or x.get("title") or "")
     items.sort(key=lambda x: x.get("at", ""), reverse=True)
     st = jload(STATE, {})
     cnt = {k: sum(1 for x in items if x["cls"] == k and not x.get("done")) for k in CLS}
