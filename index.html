@@ -57,6 +57,20 @@ aside { background: var(--panel); border-right: 1px solid var(--line); padding: 
 .grp h3 .cnt { margin-left: auto; font-weight: 400; }
 .grp:not(.closed) h3 .cnt { display: none; }
 .grp.closed .bot { display: none; }
+.recbox { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0 8px; }
+.recbox .btn.rec { display: inline-flex; align-items: center; gap: 6px; border-color: #C2412D; color: #C2412D; font-weight: 700; }
+.recbox .btn.rec:hover { background: #FBE6E2; }
+.recbox .rdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #C2412D; }
+.recbox.on { padding: 10px 12px; border: 1.5px solid #C2412D; border-radius: 10px; background: #FFF6F4; }
+.recbox.on .rdot { animation: recblink 1s infinite; }
+.recbox.on.paused { border-color: #9AA5B4; background: var(--chip); }
+.recbox.on.paused .rdot { animation: none; background: #9AA5B4; }
+.recbox .rtime { font-size: 20px; font-variant-numeric: tabular-nums; min-width: 64px; }
+.recbox .rlbl { font-size: 12.5px; color: var(--muted); }
+.recbox .rlev { width: 90px; height: 6px; border-radius: 3px; background: #E5E9EF; overflow: hidden; }
+.recbox .rlev i { display: block; height: 100%; width: 0; background: #2E9E5B; transition: width .1s; }
+@keyframes recblink { 50% { opacity: .2; } }
+.grp h3 .gdot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #C2412D; vertical-align: 1px; }
 #botsys { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
 #botsys:empty { display: none; }
 .addbot { margin-top: 16px; font-size: 12px; color: var(--muted); padding: 14px 12px 0; border-top: 1px solid var(--line); }
@@ -985,6 +999,8 @@ async function loadBadges() {
   const k = JSON.stringify(r); if (k === JSON.stringify(badges)) return;
   badges = r; renderBots();
 }
+const GRP_DEFAULT_CLOSED = ["사내 예약", "리포트", "쉬어가기"];
+function grpClosed() { try { const v = JSON.parse(localStorage.getItem("hub.grpClosed")); if (Array.isArray(v)) return v; } catch (_) {} return GRP_DEFAULT_CLOSED; }
 function renderBots() {
   const tip = b => b.tagline || (b.actions || []).filter(a => !a.hidden).map(a => a.label).join(" · ");
   const btn = b => `<button class="bot" data-id="${esc(b.id)}" aria-current="${!window.gameView && !!bot && bot.id === b.id}" title="${esc(b.name + " — " + tip(b))}" aria-label="${esc(b.name)}">
@@ -992,14 +1008,17 @@ function renderBots() {
   // bot.json 의 group 으로 묶는다 (순서는 order 순으로 처음 나온 묶음 순). group "system"(동기화 등)은 맨 아래에 따로
   const groups = new Map();
   bots.filter(b => b.group !== "system" && b.id !== "projects" && b.id !== "product-status").forEach(b => { const g = b.group || "기타"; groups.has(g) || groups.set(g, []); groups.get(g).push(b); });
-  $("bots").innerHTML = [...groups].map(([g, list]) => {
-    return `<div class="grp" role="group" aria-label="${esc(g)}">
-      <h3>${esc(g)}</h3>${list.map(btn).join("")}</div>`;
-  }).join("") + `<div class="grp" role="group" aria-label="쉬어가기"><h3>쉬어가기</h3>
+  // 묶음 접기: 제목을 누르면 접고 폄 (localStorage hub.grpClosed). 지금 보고 있는 도구의 묶음은 접혀 있어도 펼쳐 보임
+  const head = (g, list) => { const shut = grpClosed().includes(g) && !list.some(b => !window.gameView && bot && bot.id === b.id) && !(g === "쉬어가기" && window.gameView);
+    const bd = list.some(b => badges[b.id]), run = list.some(b => b.id && isBusy(b.id));
+    return [shut, `<h3><button type="button" data-grp="${esc(g)}" aria-expanded="${!shut}" title="${shut ? "펼치기" : "접기"}"><span class="chev">▾</span>${esc(g)}<span class="cnt">${list.length}${bd ? ' <i class="gdot" title="확인할 것 있음"></i>' : ""}${run ? " · 실행 중" : ""}</span></button></h3>`]; };
+  const grp = (g, list, inner) => { const [shut, h] = head(g, list); return `<div class="grp${shut ? " closed" : ""}" role="group" aria-label="${esc(g)}">${h}${inner}</div>`; };
+  $("bots").innerHTML = [...groups].map(([g, list]) => grp(g, list, list.map(btn).join(""))).join("")
+    + grp("쉬어가기", [{}, {}], `
     <button class="bot" data-game="run" aria-current="${window.gameView === "run"}" title="돼지 달리기 — 장애물을 점프로 피하기" aria-label="돼지 달리기">
     <span class="ic">${icon({ id: "game-run" })}</span><span><b>돼지 달리기</b><span>달리면서 장애물 점프로 피하기</span></span></button>
     <button class="bot" data-game="tap" aria-current="${window.gameView === "tap"}" title="톡톡 잡기 — 30초 캐릭터 잡기 게임" aria-label="톡톡 잡기">
-    <span class="ic">${icon({ id: "game-tap" })}</span><span><b>톡톡 잡기</b><span>지루할 때 30초 캐릭터 잡기</span></span></button></div>`;
+    <span class="ic">${icon({ id: "game-tap" })}</span><span><b>톡톡 잡기</b><span>지루할 때 30초 캐릭터 잡기</span></span></button>`);
   $("botsys").innerHTML = bots.filter(b => b.group === "system").map(btn).join("");
 }
 function selectBot(id, actId) {
@@ -1074,7 +1093,7 @@ function renderForm() {
     if (f.type === "checkbox") return `<label class="check"><input type="checkbox" name="${f.name}"${v[f.name] ? " checked" : ""}>${esc(f.label)}</label>`;
     if (f.type === "file") {
       const sel = fileSel[bot.id + "/" + action.id + "/" + f.name];
-      return `<div class="row"><label for="${id}">${esc(f.label)}${req}</label><input id="${id}" type="file" name="${f.name}"${f.accept ? ` accept="${esc(f.accept)}"` : ""}>
+      return `<div class="row"><label for="${id}">${esc(f.label)}${req}</label>${f.record ? recHTML(f.name) : ""}<input id="${id}" type="file" name="${f.name}"${f.accept ? ` accept="${esc(f.accept)}"` : ""}>
         <div class="help" data-file-name="${f.name}">${sel ? `선택됨: <b>${esc(sel.name)}</b> (${(sel.size / 1048576).toFixed(1)}MB)` : ""}</div>${help}</div>`;
     }
     if (f.type === "multi") {
@@ -1110,6 +1129,66 @@ $("form").addEventListener("change", e => {
   const h = $("form").querySelector(`[data-file-name="${el.name}"]`);
   if (h) h.innerHTML = f ? `선택됨: <b>${esc(f.name)}</b> (${(f.size / 1048576).toFixed(1)}MB)` : "";
 });
+// ── 바로 녹음 (file 칸에 record:true) — 브라우저 마이크로 녹음 → 끝내면 그 파일로 바로 실행. Windows·Mac(Chrome·Edge·Safari) 공통 ──
+let rec = null;  // { mr, stream, chunks, t0, paused, pausedMs, pauseAt, field, key, mime, ctx, an, raf }
+const recFmt = ms => { const t = Math.floor(ms / 1000); return `${Math.floor(t / 3600) ? Math.floor(t / 3600) + ":" : ""}${String(Math.floor(t / 60) % 60).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+const recMs = () => rec ? (rec.paused ? rec.pauseAt : Date.now()) - rec.t0 - rec.pausedMs : 0;
+function recHTML(name) {
+  if (!navigator.mediaDevices || !window.MediaRecorder) return `<div class="help">이 브라우저는 바로 녹음을 지원하지 않아요. 파일을 첨부해 주세요.</div>`;
+  if (!rec) return `<div class="recbox"><button type="button" class="btn rec" data-rec="start" data-recf="${esc(name)}"><i class="rdot"></i>녹음 시작</button>
+    <span class="help" style="margin:0">회의를 마치면 [끝내고 회의록 만들기]를 누르세요. 녹음 중에는 이 창을 닫지 마세요.</span></div>`;
+  return `<div class="recbox on${rec.paused ? " paused" : ""}" role="status"><i class="rdot"></i><b class="rtime">${recFmt(recMs())}</b><span class="rlbl">${rec.paused ? "일시정지" : "녹음 중"}</span>
+    <span class="rlev"><i></i></span>
+    <button type="button" class="btn" data-rec="${rec.paused ? "resume" : "pause"}">${rec.paused ? "▶ 이어서 녹음" : "❚❚ 일시정지"}</button>
+    <button type="button" class="btn primary" data-rec="stop">■ 끝내고 회의록 만들기</button>
+    <button type="button" class="btn" data-rec="cancel" title="녹음을 버립니다">취소</button></div>`;
+}
+function recPaint() {
+  const box = $("form").querySelector(".recbox.on"); if (!rec || !box) return;
+  box.querySelector(".rtime").textContent = recFmt(recMs());
+  if (rec.an && !rec.paused) { const a = new Uint8Array(rec.an.fftSize); rec.an.getByteTimeDomainData(a);
+    let m = 0; for (const x of a) m = Math.max(m, Math.abs(x - 128)); box.querySelector(".rlev i").style.width = Math.min(100, m * 1.6) + "%"; }
+}
+async function recStart(name) {
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
+  catch (err) { setStatus("bad", "마이크를 쓸 수 없어요 — 브라우저 주소창 왼쪽에서 마이크 허용" + (/Mac/.test(navigator.platform) ? ", Mac은 시스템 설정 › 개인정보 보호 › 마이크에서 브라우저 허용" : "") + ` (${err.name})`); return; }
+  const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find(m => MediaRecorder.isTypeSupported(m)) || "";
+  const mr = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 64000 } : {});
+  rec = { mr, stream, chunks: [], t0: Date.now(), paused: false, pausedMs: 0, pauseAt: 0, field: name, key: bot.id + "/" + action.id + "/" + name, mime: mr.mimeType || mime };
+  mr.ondataavailable = e => e.data && e.data.size && rec && rec.chunks.push(e.data);
+  mr.start(5000);  // 5초마다 조각 — 길어도 메모리에 나눠 쌓임
+  try { const C = window.AudioContext || window.webkitAudioContext; rec.ctx = new C(); rec.an = rec.ctx.createAnalyser(); rec.an.fftSize = 512; rec.ctx.createMediaStreamSource(stream).connect(rec.an); } catch (_) {}
+  rec.timer = setInterval(recPaint, 200);
+  setStatus("", ""); renderForm(); renderBots();
+}
+function recEnd() { if (!rec) return; clearInterval(rec.timer); rec.stream.getTracks().forEach(t => t.stop()); try { rec.ctx && rec.ctx.close(); } catch (_) {} }
+async function recStop(go) {
+  if (!rec) return;
+  const r = rec, ms = recMs();
+  await new Promise(ok => { r.mr.onstop = ok; r.mr.state !== "inactive" ? r.mr.stop() : ok(); });
+  recEnd(); rec = null;
+  if (!go) { renderForm(); renderBots(); setStatus("", "녹음을 버렸어요"); return; }
+  const ext = /mp4/.test(r.mime) ? "m4a" : /ogg/.test(r.mime) ? "ogg" : "webm", d = new Date(), p2 = n => String(n).padStart(2, "0");
+  const file = new File(r.chunks, `회의녹음_${String(d.getFullYear()).slice(2)}${p2(d.getMonth() + 1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}.${ext}`, { type: r.mime || "audio/webm" });
+  // 실패해도 녹음은 남도록 브라우저 다운로드로도 한 부 저장
+  try { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); } catch (_) {}
+  fileSel[r.key] = file;
+  if (bot && bot.id + "/" + action.id + "/" + r.field === r.key) { draft()[r.field] = file.name; renderForm();
+    setStatus("run", `녹음 ${recFmt(ms)} 저장 — 회의록 만들기 시작`); submit(); }
+  renderBots();
+}
+$("form").addEventListener("click", e => {
+  const b = e.target.closest("[data-rec]"); if (!b) return;
+  const a = b.dataset.rec;
+  if (a === "start") return recStart(b.dataset.recf);
+  if (!rec) return;
+  if (a === "pause") { rec.mr.pause(); rec.paused = true; rec.pauseAt = Date.now(); renderForm(); }
+  if (a === "resume") { rec.pausedMs += Date.now() - rec.pauseAt; rec.paused = false; rec.mr.resume(); renderForm(); }
+  if (a === "stop") recStop(true);
+  if (a === "cancel" && confirm(`녹음 ${recFmt(recMs())}을 버릴까요?`)) recStop(false);
+});
+window.addEventListener("beforeunload", e => { if (rec) { e.preventDefault(); e.returnValue = "녹음 중이에요"; } });
 function uploadFile(file, onp) {  // 진행률을 보여 주려고 fetch 대신 XHR
   return new Promise((ok, no) => {
     const x = new XMLHttpRequest();
@@ -2978,7 +3057,10 @@ function fitHist() {
 }
 addEventListener("resize", () => { clearTimeout(fitHist.t); fitHist.t = setTimeout(fitHist, 150); });
 
-["bots", "botsys"].forEach(n => $(n).addEventListener("click", e => { const b = e.target.closest(".bot"); if (b) { if (pjMode()) setMode("tools"); if (b.dataset.game) openGame(b.dataset.game); else selectBot(b.dataset.id || (bot && bot.id)); } }));
+["bots", "botsys"].forEach(n => $(n).addEventListener("click", e => { const gh = e.target.closest("[data-grp]");
+  if (gh) { const g = gh.dataset.grp, c = grpClosed().filter(x => x !== g), shut = gh.getAttribute("aria-expanded") === "true";
+    if (shut) c.push(g); try { localStorage.setItem("hub.grpClosed", JSON.stringify(c)); } catch (_) {} renderBots(); return; }
+  const b = e.target.closest(".bot"); if (b) { if (pjMode()) setMode("tools"); if (b.dataset.game) openGame(b.dataset.game); else selectBot(b.dataset.id || (bot && bot.id)); } }));
 // 왼쪽 메뉴 접기/펴기 (브라우저에 기억, Ctrl+B)
 function setNav(mini) {
   document.querySelector(".app").classList.toggle("mini", mini);
