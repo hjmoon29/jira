@@ -440,3 +440,83 @@ def _dec_ok(raw, enc):
         return True
     except UnicodeDecodeError:
         return False
+
+
+# ---------- 완료 알림 (메일 · 네이버웍스) ----------
+# 메일: 내 할 일·문서이력과 같은 Gmail 연결(~/.config/claude-daily/gmail.json, 받는 사람 = 그 'to'). 회의록 미리보기 본문을 함께 넣는다
+# 네이버웍스: ~/.claude/naverworks-config.json 자격증명이 채워지면(봇 승인 후) 자동으로 메신저 알림도 같이 보낸다
+GMAIL_CONF = os.path.join(os.path.expanduser("~"), ".config", "claude-daily", "gmail.json")
+NW_DIR = os.path.join(os.path.expanduser("~"), "scripts")
+
+
+def _gmail_send(subject, html_body):
+    import base64, urllib.parse, urllib.request
+    from email.mime.text import MIMEText
+    c = json.load(open(GMAIL_CONF, encoding="utf-8"))
+    body = urllib.parse.urlencode({"client_id": c["client_id"], "client_secret": c["client_secret"],
+                                   "refresh_token": c["refresh_token"], "grant_type": "refresh_token"}).encode()
+    tok = json.load(urllib.request.urlopen(urllib.request.Request("https://oauth2.googleapis.com/token", body), timeout=30))["access_token"]
+    msg = MIMEText(html_body, "html", "utf-8")
+    msg["To"] = cfg().get("notify_to") or c["to"]
+    msg["Subject"] = subject
+    raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
+    req = urllib.request.Request("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", json.dumps({"raw": raw}).encode(),
+                                 {"Authorization": "Bearer " + tok, "Content-Type": "application/json"})
+    urllib.request.urlopen(req, timeout=30)
+
+
+def _naverworks_send(text):
+    """봇 자격증명이 채워졌을 때만 보냄 (승인 전에는 조용히 건너뜀)"""
+    if not os.path.isfile(os.path.join(NW_DIR, "naverworks_notify.py")):
+        return False
+    sys.path.insert(0, NW_DIR)
+    try:
+        import naverworks_notify as nw
+        nw.send_text(text)
+        return True
+    except Exception:  # noqa: BLE001  설정 미완료(YOUR_… 값)·네트워크 오류
+        return False
+    finally:
+        sys.path.remove(NW_DIR)
+
+
+def notify_done(job):
+    if cfg().get("notify") is False:
+        return
+    ok = job.get("status") == "ready"
+    v = job["versions"][-1] if job.get("versions") else {}
+    title = job.get("page_title") or job.get("title") or job.get("file", "")
+    src = "클로바노트 대본" if job.get("auto_from") else ("업무봇 녹음" if str(job.get("file", "")).startswith("회의녹음_") else "첨부 파일")
+    hub = "http://127.0.0.1:8765/"
+    head = (f"회의록 초안이 완성됐어요: {title}" if ok else f"회의록 작성 중 오류: {title}")
+    tail = "업무봇 › 회의록 작성에서 열어 확인·수정 요청 후 [위키에 게시]를 눌러 주세요." if ok else f"오류: {job.get('message', '')[:300]}"
+    preview = ""
+    if ok and v.get("v"):
+        try:
+            xml = open(os.path.join(DIR, job["id"], f"v{v['v']}.xml"), encoding="utf-8").read()
+            preview = sd.preview_html(body_for_wiki(job, xml))
+        except Exception:  # noqa: BLE001
+            preview = ""
+    html_body = (f"<div style='font-family:Pretendard,Malgun Gothic,sans-serif;font-size:14px'>"
+                 f"<p style='font-size:16px;font-weight:700;margin:0 0 6px'>{'✅' if ok else '⚠️'} {head}</p>"
+                 f"<p style='color:#555;margin:0 0 4px'>회의 날짜 {job.get('date', '')} · 출처 {src} ({job.get('file', '')}) · 작업 {job['id']}</p>"
+                 f"<p style='margin:0 0 12px'>{tail} <a href='{hub}'>업무봇 열기</a> (이 메일을 받은 PC에서만 열림)</p>"
+                 + (f"<hr><div>{preview}</div>" if preview else "") + "</div>")
+    try:
+        _gmail_send(f"[IoT업무봇] {'회의록 완성' if ok else '회의록 오류'} — {title}", html_body)
+        job.setdefault("log", []).append(f"{time.strftime('%H:%M')} 완료 메일 보냄")
+    except Exception as e:  # noqa: BLE001
+        job.setdefault("log", []).append(f"{time.strftime('%H:%M')} 완료 메일 실패: {str(e)[:120]}")
+    msg = f"[IoT업무봇] {head}\n회의 날짜 {job.get('date', '')} · {src}\n{tail}\n(회의록 전체는 메일로도 보냈어요)" if ok else f"[IoT업무봇] {head}\n{tail}"
+    if _naverworks_send(msg):  # 공식 봇 승인되면 그쪽으로
+        job["log"].append(f"{time.strftime('%H:%M')} 네이버웍스(봇) 알림 보냄")
+    elif cfg().get("messenger_self", True):  # 승인 전: 업무봇 메신저 브라우저로 '나와의 대화'에 직접 씀
+        try:
+            sys.path.insert(0, os.path.join(HERE, ".."))
+            import works_send
+            sent, why = works_send.send_self(msg)
+            job["log"].append(f"{time.strftime('%H:%M')} 메신저(나와의 대화) " + ("알림 보냄" if sent else f"실패: {why[:100]}"))
+        except Exception as e:  # noqa: BLE001
+            job["log"].append(f"{time.strftime('%H:%M')} 메신저 알림 실패: {str(e)[:100]}")
+    notify("IoT업무봇 · " + ("회의록 완성" if ok else "회의록 오류"), head)
+    save(job)

@@ -90,9 +90,14 @@ def main(jid):
         last = job["versions"][-1]
         job.update(status="ready", pct=100, message=last.get("error") or "", beat=time.time())
         mn.save(job)
+        mn.notify_done(job)  # 완료 메일(+ 승인 후 네이버웍스) + PC 알림
     except Exception as e:  # noqa: BLE001
         job.update(status="error", message=str(e)[:500], beat=time.time())
         mn.save(job)
+        try:
+            mn.notify_done(job)
+        except Exception:  # noqa: BLE001
+            pass
         traceback.print_exc()
 
 
