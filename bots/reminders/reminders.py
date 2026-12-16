@@ -21,6 +21,7 @@ LOCK = os.path.join(DIR, "tick.lock")
 GMAIL_CONF = os.path.expanduser("~/.config/claude-daily/gmail.json")
 TASK = "IoTWorkBot_Reminders"
 NOWIN = 0x08000000 if os.name == "nt" else 0
+ENC = "mbcs" if os.name == "nt" else "utf-8"  # schtasks 출력은 한글 Windows에서 CP949
 REPEATS = ["한 번", "매일", "평일(월~금)", "매주 같은 요일"]
 WD = "월화수목금토일"
 
@@ -206,7 +207,7 @@ def tick():
                 if x["id"] == item["id"]:
                     nx = next_after(x, now)
                     x.update(last_sent=now_s(), last_result=result, next=nx.strftime("%Y-%m-%d %H:%M") if nx else None)
-            save([x for x in cur if x.get("next")] + [])
+            save([x for x in cur if x.get("next")])
             # 한 번짜리는 보낸 뒤 목록에서 빠지고 '보낸 기록'에 남는다
     finally:
         os.remove(LOCK)
@@ -222,7 +223,7 @@ def ensure_task():
     exe = pyw if os.path.isfile(pyw) else sys.executable
     tr = f'"{exe}" -X utf8 "{os.path.join(HERE, "reminders.py")}" tick'
     p = subprocess.run(["schtasks", "/create", "/tn", TASK, "/sc", "minute", "/mo", "5", "/tr", tr, "/f"],
-                       capture_output=True, text=True, creationflags=NOWIN)
+                       capture_output=True, text=True, encoding=ENC, errors="replace", creationflags=NOWIN)
     if p.returncode:
         raise BotError("작업 스케줄러 등록 실패: " + (p.stderr or p.stdout))
     return f"Windows 작업 스케줄러 '{TASK}' 등록 (5분마다 확인)"
@@ -326,7 +327,7 @@ def set_auto(task, on):
         raise BotError("목록에 없는 작업입니다.")
     if sys.platform != "win32":
         raise BotError("Windows PC에서만 켜고 끌 수 있습니다.")
-    p = subprocess.run(["schtasks", "/change", "/tn", task, "/enable" if on else "/disable"], capture_output=True, text=True, creationflags=NOWIN)
+    p = subprocess.run(["schtasks", "/change", "/tn", task, "/enable" if on else "/disable"], capture_output=True, text=True, encoding=ENC, errors="replace", creationflags=NOWIN)
     if p.returncode:
         raise BotError((p.stderr or p.stdout).strip())
 
@@ -334,7 +335,7 @@ def set_auto(task, on):
 def delete_legacy(task):
     if not task.startswith("Claude_Remind"):
         raise BotError("예전 알림 작업(Claude_Remind_*)만 지울 수 있습니다.")
-    p = subprocess.run(["schtasks", "/delete", "/tn", task, "/f"], capture_output=True, text=True, creationflags=NOWIN)
+    p = subprocess.run(["schtasks", "/delete", "/tn", task, "/f"], capture_output=True, text=True, encoding=ENC, errors="replace", creationflags=NOWIN)
     if p.returncode:
         raise BotError((p.stderr or p.stdout).strip())
 

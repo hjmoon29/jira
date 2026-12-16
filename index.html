@@ -1362,6 +1362,7 @@ function showResult(res, restore) {
   else if (res.view === "product_status") $("result").innerHTML = renderPs(res.data) + (raw ? `<details${res.quiet ? "" : " open"}><summary>실행 결과</summary>${raw}</details>` : "") + (res.ok ? "" : `<p class="status bad">${esc(res.text || "오류")}</p>`);
   else if (res.view === "qa_list") { $("result").innerHTML = renderQa(res.data); syncSched(); }
   else if (res.view === "qa_schedules") $("result").innerHTML = renderSchedules(res.data) + (raw ? `<details><summary>실행 로그</summary>${raw}</details>` : "");
+  else if (res.view === "reminders") $("result").innerHTML = renderReminders(res.data);
   else $("result").innerHTML = (head || (res.ok ? "" : `<p class="status bad">실행하지 못했습니다</p>`)) + (raw || '<p class="empty">출력 없음</p>');
   if (restore) return;
   $("resultcard").scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -3030,6 +3031,48 @@ $("result").addEventListener("click", async e => {
   else if (run || sch) { const box = $("result").querySelector(".qabox"); box.insertAdjacentHTML("beforeend", `<p class="status ${res.ok ? "ok" : "bad"}" style="white-space:pre-wrap">${esc(res.text || "")}</p>`); }
   else showResult(res);
   loadHistory();
+});
+
+// ── 알림 예약 (bots/reminders) ──
+function renderReminders(d) {
+  const msg = d.msg ? `<p class="status ${d.msg_ok ? "ok" : "bad"}" style="white-space:pre-wrap">${esc(d.msg)}</p>` : "";
+  const ch = x => [x.mail ? "메일" : "", x.messenger ? "메신저" : ""].filter(Boolean).join(" + ");
+  const items = d.items.length ? `<div class="tbl"><table><thead><tr><th>다음 발송</th><th>반복</th><th>보낼 내용</th><th>보낼 곳</th><th>마지막 발송</th><th></th></tr></thead><tbody>${d.items.map(x => `<tr>
+    <td class="nowrap"><b>${esc(x.next || "끝남")}</b></td><td class="nowrap">${esc(x.when_text)}</td>
+    <td><b>[알림] ${esc(x.title)}</b>${x.body ? `<br><small class="muted" style="white-space:pre-wrap">${esc(x.body)}</small>` : ""}</td>
+    <td class="nowrap">${esc(ch(x))}</td>
+    <td>${x.last_sent ? `${esc(x.last_sent)}<br><small class="muted">${esc(x.last_result || "")}</small>` : "-"}</td>
+    <td class="nowrap"><button class="btn" type="button" data-rm-now="${esc(x.id)}">지금 보내기</button> <button class="btn" type="button" data-rm-del="${esc(x.id)}">삭제</button></td></tr>`).join("")}</tbody></table></div>`
+    : `<p class="empty">예약된 알림이 없습니다. '알림 추가' 탭에서 만드세요.</p>`;
+  const auto = `<div class="tbl"><table><thead><tr><th>알림</th><th>언제</th><th>보내는 조건</th><th>보낼 곳</th><th>다음 확인</th><th>상태</th><th></th></tr></thead><tbody>${d.auto.map(a => {
+    const off = a.state === "Disabled", known = !["없음", "알 수 없음"].includes(a.state);
+    return `<tr${off ? ' style="opacity:.55"' : ""}><td><b>${esc(a.what)}</b><br><small class="muted">${esc(a.task)}</small></td><td class="nowrap">${esc(a.when_text)}</td>
+    <td><small>${esc(a.cond)}</small></td><td class="nowrap">${esc(a.how)}</td><td class="nowrap">${off ? "-" : esc(a.next || "-")}</td>
+    <td class="nowrap">${off ? "꺼짐" : known ? "켜짐" : esc(a.state)}</td>
+    <td class="nowrap">${known && a.task !== "IoTWorkBot_Startup" ? `<button class="btn" type="button" data-rm-auto="${esc(a.task)}" data-on="${off ? 1 : 0}">${off ? "켜기" : "끄기"}</button>` : ""}</td></tr>`; }).join("")}
+    ${d.events.map(e => `<tr><td><b>${esc(e.what)}</b></td><td colspan="2"><small>${esc(e.when_text)}</small></td><td class="nowrap">${esc(e.how)}</td><td>-</td><td>켜짐</td><td></td></tr>`).join("")}</tbody></table></div>`;
+  const legacy = d.legacy.length ? `<details open><summary>예전 방식 알림 작업 (작업 스케줄러 Claude_Remind_*) ${d.legacy.length}건</summary><div class="tbl"><table><thead><tr><th>작업</th><th>내용</th><th>다음 실행</th><th>마지막 실행</th><th></th></tr></thead><tbody>${d.legacy.map(l => `<tr>
+    <td><small>${esc(l.task)}</small></td><td>${esc(l.title)}</td><td class="nowrap">${esc(l.next || "끝남")}</td><td class="nowrap">${esc(l.last || "-")}</td>
+    <td><button class="btn" type="button" data-rm-legacy="${esc(l.task)}">삭제</button></td></tr>`).join("")}</tbody></table></div></details>` : "";
+  const sent = d.sent.length ? `<details><summary>보낸 기록 (최근 ${d.sent.length}건)</summary><div class="tbl"><table><thead><tr><th>보낸 시각</th><th>알림</th><th>결과</th></tr></thead><tbody>${d.sent.map(s => `<tr>
+    <td class="nowrap">${esc(s.at)}${s.late ? ' <small class="muted">(PC 꺼져 있어 늦게)</small>' : ""}</td><td>${esc(s.title)}</td><td><small>${esc(s.result)}</small></td></tr>`).join("")}</tbody></table></div></details>` : "";
+  const tick = d.ticker ? `${d.ticker.state === "Disabled" ? "⚠ 발송 확인 작업(IoTWorkBot_Reminders)이 꺼져 있어 알림이 가지 않습니다." : `5분마다 확인해 보냅니다 (마지막 확인 ${esc(d.ticker.last || "-")}).`}` : "첫 알림을 저장하면 5분마다 확인하는 작업(IoTWorkBot_Reminders)이 등록됩니다.";
+  return `${msg}<h3>예약 알림 (${d.items.length}건)</h3>${items}<p class="note">${tick} PC가 꺼져 있던 동안 지난 알림은 켜진 뒤 한 번 보냅니다.</p>
+    <h3>정기 자동 알림</h3>${auto}<p class="note">다른 봇이 정해진 때 확인해서, 새 내용이 있을 때만 보냅니다. '끄기'는 그 봇의 정기 실행 자체를 멈춥니다.</p>${legacy}${sent}`;
+}
+$("result").addEventListener("click", async e => {
+  const now = e.target.closest("[data-rm-now]"), del = e.target.closest("[data-rm-del]"), au = e.target.closest("[data-rm-auto]"), lg = e.target.closest("[data-rm-legacy]");
+  const b = now || del || au || lg;
+  if (!b || busy) return;
+  let act, params;
+  if (now) { if (!confirm("이 알림을 지금 한 번 보냅니다(예약은 그대로 남습니다). 계속할까요?")) return; act = "send_now"; params = { id: now.dataset.rmNow }; }
+  else if (del) { if (!confirm("이 알림 예약을 삭제할까요?")) return; act = "delete"; params = { id: del.dataset.rmDel }; }
+  else if (au) { const on = au.dataset.on === "1"; if (!confirm(`${au.dataset.rmAuto} 정기 실행을 ${on ? "켤" : "끌"}까요?`)) return; act = "set_auto"; params = { task: au.dataset.rmAuto, on }; }
+  else { if (!confirm(`${lg.dataset.rmLegacy} 작업을 작업 스케줄러에서 지울까요?`)) return; act = "delete_legacy"; params = { task: lg.dataset.rmLegacy }; }
+  b.disabled = true; const rel = holdBusy(); const lbl = b.textContent; b.textContent = "처리 중…";
+  const res = await api("/api/run", { bot: bot.id, action: act, params }).catch(() => ({ ok: false, text: "서버 연결 실패" }));
+  rel(); b.textContent = lbl; b.disabled = false;
+  showResult(res); loadHistory();
 });
 
 async function loadLimits() {  // 상단 바: 계정 전체 5시간·주간 한도
