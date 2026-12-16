@@ -1,0 +1,37 @@
+{
+  "name": "알림 예약",
+  "icon": "🔔",
+  "order": 7,
+  "group": "내 업무",
+  "tagline": "언제 어떤 알림이 가는지 보고 추가·삭제",
+  "description": "정해 둔 시각에 내 메일·네이버웍스 '나와의 대화'로 보낼 알림을 예약하고, 예정된 알림을 확인·삭제합니다. 다른 봇이 정해진 때 보내는 정기 알림(문서이력 반영·팀 휴가 등)도 함께 보여 주고 켜고 끌 수 있습니다. PC가 켜져 있으면 IoT업무봇 화면을 닫아도 5분 간격으로 확인해 보냅니다.",
+  "actions": [
+    {
+      "id": "list",
+      "label": "예정 알림",
+      "button": "새로 보기",
+      "auto": true,
+      "timeout": 60,
+      "fields": []
+    },
+    {
+      "id": "add",
+      "label": "알림 추가",
+      "button": "예약 저장",
+      "timeout": 60,
+      "fields": [
+        {"name": "title", "label": "제목", "type": "text", "required": true, "placeholder": "예: 윤혜원님 3570 메신저 보내기", "help": "메일 제목과 메신저 첫 줄로 갑니다 (앞에 [알림]이 붙음)."},
+        {"name": "body", "label": "내용", "type": "textarea", "placeholder": "할 일·참고 링크 등 (비워도 됨)"},
+        {"name": "date", "label": "날짜", "type": "date", "default": "today", "help": "반복이면 이 날짜부터 시작합니다. '매주 같은 요일'은 이 날짜의 요일로 보냅니다."},
+        {"name": "time", "label": "시각", "type": "text", "default": "09:00", "placeholder": "09:00", "help": "24시간 표기 (예: 08:30, 14:00). 5분 간격으로 확인해서 보내므로 최대 5분 늦을 수 있습니다."},
+        {"name": "repeat", "label": "반복", "type": "select", "default": "한 번", "options": ["한 번", "매일", "평일(월~금)", "매주 같은 요일"]},
+        {"name": "mail", "label": "메일로 보내기", "type": "checkbox", "default": true},
+        {"name": "messenger", "label": "메신저(나와의 대화)로 보내기", "type": "checkbox", "default": true, "help": "업무봇 메신저 브라우저 로그인이 풀려 있으면 메신저는 실패하고 메일만 갑니다."}
+      ]
+    },
+    {"id": "delete", "label": "삭제", "hidden": true, "timeout": 30, "fields": []},
+    {"id": "send_now", "label": "지금 보내기", "hidden": true, "timeout": 300, "fields": []},
+    {"id": "set_auto", "label": "정기 알림 켜고 끄기", "hidden": true, "timeout": 60, "fields": []},
+    {"id": "delete_legacy", "label": "예전 알림 작업 삭제", "hidden": true, "timeout": 60, "fields": []}
+  ]
+}

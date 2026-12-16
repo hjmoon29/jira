@@ -162,8 +162,10 @@ def completeness(table, code):
             if bad(r[c]):
                 (pop_miss if c == 8 else miss).append(f"{r[5] or r[2] or code} {name}")
     first = rows[0] + [""] * 12
+    # 일정 칸은 '이전 값(취소선)\n수정 값'처럼 한 칸에 두 줄로 고치는 경우가 있어 마지막 줄(최신 값)만 사용
+    last_line = lambda v: ([x.strip() for x in (v or "").splitlines() if x.strip()] or [""])[-1]
     return {"row": row_no, "n": len(rows), "missing": miss + pop_miss, "pop_missing": pop_miss,
-            "open": first[9].strip(), "release": first[10].strip()}
+            "open": last_line(first[9]), "release": last_line(first[10])}
 
 
 # ---------- Jira ----------

@@ -494,6 +494,10 @@ def jira_fill():
                         cur["status"] = "진행중"
                         filled += 1
                     continue
+            elif cur and cur.get("src") == "문서이력(자동)":
+                # 문서이력으로 판단한 칸: Jira가 완료되면(사람이 완료 처리) 완료로 덮고, 그 전에는 문서이력 판단 유지
+                if st != "완료":
+                    continue
             elif cur and cur.get("src") != "Jira":
                 continue  # 직접 입력한 값 우선
             dates = [h["fields"].get("resolutiondate") or "" for h in hits if status_of(h) == "완료"]
