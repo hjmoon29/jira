@@ -1,0 +1,28 @@
+{
+  "name": "메신저 문의 대응",
+  "icon": "💬",
+  "order": 4.5,
+  "group": "내 업무",
+  "tagline": "대화방을 실시간으로 보며 질문 뜻 풀이·답변 초안, 바로 보내기",
+  "description": "네이버웍스 대화방 하나를 실시간으로 지켜봅니다. 다른 사람이 메시지를 보내면 이 화면에 바로 뜨고, Claude가 기준 문서와 그동안 답한 내용을 보고 '무슨 뜻인지'와 '답변 초안'을 적어 줍니다. 초안은 고쳐서 복사하거나 [이대로 보내기]로 그 방에 바로 보낼 수 있습니다(보내기 전에 한 번 더 확인). 끝나면 [오늘 논의 정리]로 질문·결론 표를 만들어 워드로 저장하고 다음 답변 때 참고하도록 기록합니다. 지켜보는 동안에는 메신저 브라우저를 이 기능이 쓰므로 수시 갱신·메일·메신저 확인의 메신저 새로 받기는 건너뜁니다.",
+  "actions": [
+    {"id": "board", "label": "실시간 대화", "auto": true, "timeout": 30, "fields": []},
+    {
+      "id": "start",
+      "label": "지켜보기 시작",
+      "button": "시작",
+      "timeout": 60,
+      "fields": [
+        {"name": "room", "label": "대화방 이름", "type": "text", "required": true, "default": "좌욕스파 비데", "help": "메신저 목록에 보이는 방 이름 그대로 (띄어쓰기는 달라도 됨)."},
+        {"name": "minutes", "label": "지켜볼 시간", "type": "select", "default": "240분", "options": ["60분", "120분", "240분", "480분"]},
+        {"name": "docs", "label": "기준 문서 (구글 시트·문서 주소, 줄마다 하나)", "type": "textarea", "placeholder": "비우면 이 방에 저장해 둔 문서를 씁니다 (좌욕스파 비데: 앱 설계 방향 정의 시트 + 비데군 BLE 프로토콜 v1.2.5)", "help": "답변 초안의 근거가 됩니다. 한 번 적으면 방별로 기억합니다."},
+        {"name": "notes", "label": "방 안내 (선택)", "type": "textarea", "placeholder": "예: 좌욕스파 비데 IoCare+ 개발 문의, IoT플랫폼개발팀·IoT서비스개발팀", "help": "비우면 저장해 둔 안내를 씁니다."}
+      ]
+    },
+    {"id": "stop", "label": "그만 보기", "hidden": true, "timeout": 30},
+    {"id": "send", "label": "보내기", "hidden": true, "timeout": 130},
+    {"id": "redraft", "label": "다시 만들기", "hidden": true, "timeout": 30},
+    {"id": "dismiss", "label": "답장 안 함", "hidden": true, "timeout": 30},
+    {"id": "summary", "label": "오늘 논의 정리", "hidden": true, "timeout": 600}
+  ]
+}
