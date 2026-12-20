@@ -49,7 +49,8 @@ def jdir(jid):
 
 
 def load(jid):
-    return json.load(open(os.path.join(jdir(jid), "job.json"), encoding="utf-8"))
+    with open(os.path.join(jdir(jid), "job.json"), encoding="utf-8") as f:  # 바로 닫아야 Windows 에서 삭제가 막히지 않음
+        return json.load(f)
 
 
 def save(job):
@@ -314,7 +315,11 @@ def publish(jid, parent=None, title=None):
 
 def jobs():
     out = []
+    gone = deleted_ids()
     for n in sorted(os.listdir(DIR) if os.path.isdir(DIR) else [], reverse=True):
+        if n in gone:  # 지운 작업이 다른 PC·Drive 동기화로 되살아난 것 — 목록에서 빼고 다시 지움
+            _rmtree(os.path.join(DIR, n), tries=1)
+            continue
         try:
             j = load(n)
         except (BotError, OSError, ValueError):
@@ -325,11 +330,48 @@ def jobs():
     return out
 
 
+# 지운 작업 기록: Drive 동기화로 두 PC 가 공유(id 목록 합치기 규칙)하므로, 한 PC 에서 지우면 다른 PC·Drive 에서도 숨기고 지운다
+TOMB = os.path.join(DIR, "deleted.json")
+
+
+def deleted_ids():
+    try:
+        with open(TOMB, encoding="utf-8") as f:
+            return {x.get("id") for x in json.load(f) if isinstance(x, dict)}
+    except (OSError, ValueError, TypeError):
+        return set()
+
+
+def _rmtree(d, tries=10):
+    """Windows 에서 목록 새로고침 등이 job.json 을 잠깐 열고 있으면 지우기가 실패하므로 몇 번 다시 시도"""
+    for i in range(tries):
+        try:
+            shutil.rmtree(d)
+            return True
+        except FileNotFoundError:
+            return True
+        except OSError:
+            time.sleep(0.3 * (i + 1))
+    return not os.path.exists(d)
+
+
 def delete(jid):
     job = load(jid)
     if job["status"] in ("queued", "transcribing", "drafting"):
         raise BotError("진행 중인 작업은 끝난 뒤 삭제할 수 있습니다")
-    shutil.rmtree(jdir(jid))
+    try:
+        with open(TOMB, encoding="utf-8") as f:
+            tomb = [x for x in json.load(f) if isinstance(x, dict) and x.get("id")]
+    except (OSError, ValueError, TypeError):
+        tomb = []
+    if jid not in {x["id"] for x in tomb}:
+        tomb.append({"id": jid, "title": job.get("title") or job.get("file") or "", "deleted": time.strftime("%Y-%m-%d %H:%M")})
+        tmp = TOMB + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(tomb[-2000:], f, ensure_ascii=False, indent=1)
+        os.replace(tmp, TOMB)
+    if not _rmtree(jdir(jid)):
+        raise BotError("파일이 사용 중이라 일부를 지우지 못했습니다. 목록에서는 숨겼고, 다음에 목록을 열 때 다시 지웁니다")
 
 
 # ---------- 클로바노트 대본 자동 감지 ----------

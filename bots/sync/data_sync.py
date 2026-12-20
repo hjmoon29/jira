@@ -5,7 +5,8 @@
 - Drive 앱이 없는 PC(이 Mac): Drive API (~/.config/claude-daily/gmail.json + drive.json, 또는 WORKBOT_DRIVE_API 폴더)
 - 마지막으로 맞춘 내용(md5)을 runs/.sync/manifest.json 에 두고, 바뀐 쪽만 옮긴다.
   두 쪽 다 바뀌면 shared_merge 규칙으로 합치고(내 할 일·실행 기록·id 목록), 규칙이 없으면 최근 수정본을 쓰고
-  다른 쪽은 runs/.sync/conflicts/ 에 남긴다. 지운 파일은 전파하지 않는다.
+  다른 쪽은 runs/.sync/conflicts/ 에 남긴다. 지운 파일은 전파하지 않는다
+  (예외: 회의록 작업 폴더 minutes/m…/ 는 지난번에 맞춘 뒤 한쪽에서 지운 파일을 다른 쪽에서도 지운다 — 목록에서 삭제한 회의록이 되살아나지 않게).
 - 제외: 제품별 진행상황(자체 동기화), 진행률·잠금·임시·로그, 업로드 원본, 30MB 넘는 파일
 """
 import datetime, glob, hashlib, json, os, re, sys, time, urllib.parse, urllib.request
@@ -22,6 +23,7 @@ ROOT_NAME, SUB = "IoT업무봇", "runs"
 MAX_BYTES = 30 * 1024 * 1024
 SKIP_DIRS = {".sync", "progress", "product-status", "uploads"}
 SKIP_FILE = re.compile(r"(\.lock|\.tmp|\.log|\.err|\.out|\.pyc)$|^last_prompt\.txt$|^\.drive_file_id$|^\.DS_Store$|^desktop\.ini$", re.I)
+DEL_PREFIX = "minutes/m"  # 지운 파일을 양쪽에 전파하는 범위: 회의록 작업 폴더(minutes/m날짜-시각/…)만
 API_DIR = os.path.expanduser(os.environ.get("WORKBOT_DRIVE_API") or "~/.config/claude-daily")
 FOLDER = "application/vnd.google-apps.folder"
 
@@ -69,6 +71,15 @@ def walk(top):
     return out
 
 
+def _prune(d, top):
+    """비어 버린 폴더를 top 바로 아래까지 정리"""
+    top = os.path.abspath(top)
+    d = os.path.abspath(d)
+    while d.startswith(top + os.sep) and os.path.isdir(d) and not os.listdir(d):
+        os.rmdir(d)
+        d = os.path.dirname(d)
+
+
 def write_file(path, b, mtime=None):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
@@ -95,6 +106,12 @@ class FolderRemote:
 
     def write(self, rel, info, b):
         write_file(os.path.join(self.top, *rel.split("/")), b)
+
+    def delete(self, rel, info):
+        p = os.path.join(self.top, *rel.split("/"))
+        if os.path.isfile(p):
+            os.remove(p)
+        _prune(os.path.dirname(p), self.top)
 
 
 # ── 원격: Drive API ──────────────────────────────────────────
@@ -180,6 +197,10 @@ class ApiRemote:
         self.folders[rel_d] = fid
         return fid
 
+    def delete(self, rel, info):
+        """Drive 휴지통으로 (30일 안에는 되살릴 수 있음)"""
+        self.http("PATCH", f"{self.API}/{info['id']}?supportsAllDrives=true", json.dumps({"trashed": True}).encode())
+
     def write(self, rel, info, b):
         if info and info.get("id"):
             self.http("PATCH", f"{self.UP}/{info['id']}?uploadType=media&supportsAllDrives=true", b, "application/octet-stream")
@@ -218,7 +239,12 @@ def sync():
     except (OSError, ValueError):
         base = {}
     local, rem = walk(RUNS), r.list()
-    up, down, merged, conflicts, errors = [], [], [], [], []
+    up, down, merged, conflicts, errors, removed = [], [], [], [], [], []
+    # 지운 파일 전파(회의록만): 지난번에 맞춘 뒤(B) 한쪽에서만 없어진 파일. 실수로 폴더째 날아간 경우를 막으려고
+    # 한 번에 너무 많이 없어지면(50개 이상이면서 회의록 파일의 절반 이상) 전파하지 않고 예전처럼 다시 받는다
+    gone = [k for k in base if k.startswith(DEL_PREFIX) and base[k] is not None and ((k in rem) != (k in local))]
+    tracked = [k for k in base if k.startswith(DEL_PREFIX)]
+    del_ok = not (len(gone) >= 50 and len(gone) * 2 >= len(tracked))
     for rel in sorted(set(local) | set(rem)):
         try:
             lb = open(local[rel][0], "rb").read() if rel in local else None
@@ -229,6 +255,17 @@ def sync():
                 base[rel] = L
                 continue
             lp = os.path.join(RUNS, *rel.split("/"))
+            if del_ok and rel.startswith(DEL_PREFIX) and B is not None and (L is None and R == B):   # 이 PC 에서 지움 → 원격도
+                r.delete(rel, rem[rel])
+                base.pop(rel, None)
+                removed.append(rel)
+                continue
+            if del_ok and rel.startswith(DEL_PREFIX) and B is not None and (R is None and L == B):   # 다른 PC 에서 지움 → 이 PC 도
+                os.remove(lp)
+                _prune(os.path.dirname(lp), RUNS)
+                base.pop(rel, None)
+                removed.append(rel)
+                continue
             if R is None or (L is not None and R == B):            # 이 PC 쪽만 바뀜 / 원격에 없음
                 r.write(rel, rem.get(rel), lb)
                 base[rel] = L
@@ -258,14 +295,14 @@ def sync():
             errors.append(f"{rel}: {e.__class__.__name__}: {str(e)[:120]}")
     json.dump(base, open(MANIFEST, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
     parts = [f"{r.kind}와 맞춤"]
-    for label, xs in (("올림", up), ("받음", down), ("합침", merged), ("충돌(최근 수정본 사용)", conflicts)):
+    for label, xs in (("올림", up), ("받음", down), ("합침", merged), ("충돌(최근 수정본 사용)", conflicts), ("지움 반영", removed)):
         if xs:
             parts.append(f"{label} {len(xs)}개: " + ", ".join(xs[:8]) + (" …" if len(xs) > 8 else ""))
     if errors:
         parts.append(f"실패 {len(errors)}개: " + " / ".join(errors[:3]))
     if len(parts) == 1:
         parts.append("변경 없음")
-    return finish({"ok": not errors, "text": "\n".join(parts), "changed": bool(up or down or merged or conflicts),
+    return finish({"ok": not errors, "text": "\n".join(parts), "changed": bool(up or down or merged or conflicts or removed),
                    "up": len(up), "down": len(down), "merged": len(merged), "conflicts": len(conflicts)}, t0)
 
 
