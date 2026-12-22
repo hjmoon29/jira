@@ -455,7 +455,7 @@ def parse(text):
 
 
 # ---------- 실행 ----------
-def run(log=log_default, days=None, mail=False, doc=True):
+def run(log=log_default, days=None, mail=False, doc=False):
     os.makedirs(DIR, exist_ok=True)
     if os.path.isfile(LOCK) and time.time() - os.path.getmtime(LOCK) < 3600:
         raise BotError("이미 할 일을 찾는 중입니다 (화면 또는 아침 자동 실행). 잠시 후 다시 시도하세요.")
@@ -544,13 +544,13 @@ def _run(log, days, mail, doc=True):
     jsave(STATE, state)
     log(f"새 자료 {stat['items']}건 → 새 할 일 {stat['new']} · 갱신 {stat['updated']} · 자동 완료 {stat['done']}")
     view = board()
-    if doc or mail:
+    if doc:  # 12/23 사용자 요청: 자동 워드 저장 안 함 (화면에서 직접 고를 때만)
         progress(95, "워드 문서 저장 중")
         view["docx"] = save_docx(view, me.get("name", ""))
         log(f"워드 저장: {view['docx']}")
     if mail:
         progress(98, "메일 보내는 중")
-        view["mailed"] = send_mail(view, view["docx"])
+        view["mailed"] = send_mail(view, view["docx"] if doc else None)
         log(f"메일 발송: {view['mailed']}")
     return view
 

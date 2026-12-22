@@ -2569,7 +2569,7 @@ function renderMyTasks(d) {
   const color = { "지난 기한": "bad", "오늘": "bad", "이번 주": "sim" };
   const label = d.group_label || {};
   const info = [lr ? `마지막 확인 <b>${esc(lr.at)}</b> (${Math.max(1, Math.round(lr.sec / 60))}분, 새 자료 ${lr.items}건 → 새 할 일 ${lr.new} · 갱신 ${lr.updated} · 자동 완료 ${lr.done})` : "아직 찾은 적 없음 — [새로 찾기] 탭에서 시작하세요",
-    `매일 아침 <b>${d.schedule && d.schedule.on ? esc(d.conf.mail_time) + " 자동 실행 → 이 화면 + 워드" + (d.conf.mail_on ? " + 메일" : "") : "자동 실행 꺼짐"}</b>`,
+    `매일 아침 <b>${d.schedule && d.schedule.on ? esc(d.conf.mail_time) + " 자동 실행 → 이 화면" + (d.conf.mail_on ? " + 메일" : "") : "자동 실행 꺼짐"}</b>`,
     `<button class="btn" type="button" data-mtdoc="1">워드로 저장·열기</button>`];
   const what = t => `<b>${esc(t.title)}</b>${t.guessed ? ' <span class="pill sim">추정</span>' : ""}
       <div style="font-size:13px">${esc(t.short || "")}</div>

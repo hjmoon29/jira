@@ -14,7 +14,7 @@ def out(**kw):
 def find(q):
     log = []
     try:
-        v = mt.run(log=log.append, mail=q.get("mail") in (True, "true"), doc=q.get("doc", True) in (True, "true"))
+        v = mt.run(log=log.append, mail=q.get("mail") in (True, "true"), doc=q.get("doc", False) in (True, "true"))
     except mt.BotError as e:
         out(ok=False, text="\n".join(log + [str(e)]))
     lr = v.get("last_run") or {}

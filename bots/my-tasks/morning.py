@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """내 할 일 — 아침 자동 실행기. OS 작업(Windows 'WorkBotMyTasks' / Mac launchd 'com.workbot.mytasks')이 매일 정해진 시각에 실행한다.
-할 일을 찾아 다운로드 폴더에 워드 문서로 저장한다(설정에서 메일 켜면 워드 첨부해 발송). 기록: runs/my-tasks/morning.log
+할 일을 찾아 화면 목록을 갱신한다(워드 문서는 만들지 않음, 설정에서 메일 켜면 표 본문으로 발송). 기록: runs/my-tasks/morning.log
 """
 import os, sys, time, traceback
 
@@ -21,7 +21,7 @@ def log(msg):
 if __name__ == "__main__":
     log("시작")
     try:
-        mt.run(log=lambda m: log("  " + m), mail=bool(mt.cfg().get("mail_on")), doc=True)
+        mt.run(log=lambda m: log("  " + m), mail=bool(mt.cfg().get("mail_on")), doc=False)
         log("끝")
     except Exception as e:
         log(f"실패: {e}\n{traceback.format_exc()}")
