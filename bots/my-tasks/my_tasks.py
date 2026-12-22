@@ -398,10 +398,12 @@ def src_memo(state, log):
 
 # ---------- Claude 판단 ----------
 TASK_SHAPE = """{
-  "new": [{"title": "할 일 (동사로 끝나게, 한 줄)", "detail": "무엇을 어떻게 해야 하는지 2~4줄",
+  "new": [{"title": "할 일 (동사로 끝나게, 한 줄)", "brief": "목록에 보일 한 줄 요약: 지금 남은 일의 핵심만, 제목과 겹치지 않게 (60자 이내)",
+           "detail": "무엇을 어떻게 해야 하는지 최대 3줄, 200자 이내",
            "due": "YYYY-MM-DD 또는 빈 문자열", "due_text": "자료에 적힌 기한 표현 그대로 (예: '이번 주 금요일까지')",
            "requester": "시킨 사람 (예: 김보라님). 내가 스스로 적은 일이면 '본인'",
-           "how": "어떻게 시켰는지: 언제·어느 채널·어떤 형태 (예: '10/27 메일로 직접 요청(수신)', '10/28 위키 회의록 액션아이템에 @멘션', 'Jira 이슈 담당자로 배정')",
+           "how": "어떻게 시켰는지와 지금 상태, 150자 이내 (예: '10/27 메일로 직접 요청(수신)', '10/28 위키 회의록 액션아이템에 @멘션', 'Jira 이슈 담당자로 배정')",
+           "how_brief": "언제·어느 채널로 왔는지만 20자 이내 (예: '10/27 메일 요청')",
            "quote": "근거 원문 한두 문장 그대로", "evidence": ["자료 id (예: mail:..., jira:IOCARE-1)"],
            "priority": "높음|보통|낮음 (중요도, 아래 기준으로 직접 판단)", "guessed": false}],
   "update": [{"id": "기존 할 일 id", "changes": {"바뀐 필드만": "새 값"}, "why": "어떤 자료로 바뀌었는지", "evidence": ["자료 id"]}],
@@ -418,8 +420,11 @@ def build_prompt(me, items, open_tasks, today):
          "- 할 일이 아닌 것: 단순 공유·공지·참조(CC)로만 받은 메일, 자동 알림 중 행동이 필요 없는 것, 다른 사람의 일, 이미 끝났다고 자료에 나온 일.",
          "- 기한은 오늘 날짜 기준으로 실제 날짜로 바꿉니다('금요일까지' → 이번 주 금요일). 기한이 없으면 due 는 빈 문자열.",
          "- 시킨 사람·방식이 자료에 분명하지 않으면 추정해서 적고 guessed: true. 지어내지 말고, 모르면 '확인 필요'.",
+         "- 짧게 씁니다. brief·detail·how 는 위 글자 수를 지키고, 배경 설명·이미 끝난 경과·같은 말 반복은 뺍니다.",
+         "- update 에서 how·detail 을 바꿀 때 '(기존 내용 유지) + …'처럼 뒤에 덧붙이지 말고, 지금 상태와 남은 일만 남겨 처음부터 새로 짧게 씁니다. update 에는 brief 도 현재 상태로 항상 함께 넣습니다.",
          "- 기존 할 일과 같은 일이면 new 가 아니라 update 로 (기한 변경·추가 요청 등). 완료 근거가 보이면 done.",
          "- 업무 명칭: 번역료·번역 건 정산 업무는 NECOA뿐 아니라 다른 서비스까지 포함하므로 제목에 '다국어번역 정산 작업'이라고 씁니다('NECOA 번역 정산' 등으로 좁혀 부르지 않음). 기존 할 일 제목을 이 이름에서 바꾸지 않습니다.",
+         "- due_text 가 '직접 지정'으로 시작하면 사용자가 직접 정한 기한입니다. 새 자료에 기한이 새로 바뀌었다고 분명히 나온 경우가 아니면 due·due_text 를 바꾸지 않습니다.",
          "- status 가 hold 인 기존 할 일은 사용자가 일부러 보류한 일입니다. 같은 일로 new 를 만들지 말고, 내용이 바뀌면 update, 끝났으면 done.",
          "- priority(중요도)는 직접 판단합니다. 높음 = 기한이 지났거나 3일 안, 팀장·임원·법인·협력사·여러 부서가 결과를 기다림, 출시·인증·배포·회의 일정에 영향. "
          "낮음 = 참고·확인 수준이거나 기한이 멀고 늦어져도 영향이 작음. 나머지는 보통. "
@@ -427,7 +432,7 @@ def build_prompt(me, items, open_tasks, today):
          "- 새 자료에 할 일이 없으면 빈 배열. 출력은 아래 형식의 JSON 하나만 (설명·코드블록 없이).",
          TASK_SHAPE,
          "\n## 기존 할 일 (아직 안 끝난 것 · status open=진행, hold=보류)",
-         json.dumps([{k: t.get(k) for k in ("id", "title", "due", "requester", "how", "priority", "status")} for t in open_tasks], ensure_ascii=False) if open_tasks else "(없음)",
+         json.dumps([{k: t.get(k) for k in ("id", "title", "brief", "due", "due_text", "requester", "how", "priority", "status")} for t in open_tasks], ensure_ascii=False) if open_tasks else "(없음)",
          "\n## 새 자료"]
     blocks, total = [], 0
     for i, it in enumerate(items):
@@ -513,7 +518,7 @@ def _run(log, days, mail, doc=True):
         for u in res["update"]:
             t = by_id.get(u.get("id"))
             if t and t.get("status") in ("open", "hold"):
-                ch = {k: v for k, v in (u.get("changes") or {}).items() if k in ("title", "detail", "due", "due_text", "requester", "how", "quote", "priority")}
+                ch = {k: v for k, v in (u.get("changes") or {}).items() if k in ("title", "brief", "detail", "due", "due_text", "requester", "how", "how_brief", "quote", "priority")}
                 t["history"].append({"at": now, "why": u.get("why", ""), "before": {k: t.get(k) for k in ch}})
                 t.update(ch, updated=now)
                 for e in u.get("evidence") or []:
@@ -554,11 +559,23 @@ PRI = {"높음": 0, "보통": 1, "낮음": 2}
 GROUP_LABEL = {"지난 기한": "기한 지남 · 아직 완료 안 됨", "오늘": "오늘", "이번 주": "이번 주", "다음 주 이후": "다음 주 이후", "기한 미정": "기한 미정"}
 
 
+def short(t):
+    """목록·워드·메일·팝업에 보일 한 줄 설명. brief 가 없으면(다른 봇이 넣은 할 일 등) 세부 내용 첫 줄을 줄여 쓴다"""
+    s = (t.get("brief") or "").strip()
+    return s or clip(next((x.strip() for x in (t.get("detail") or "").split("\n") if x.strip()), ""), 70)
+
+
+def short_how(t):
+    return (t.get("how_brief") or "").strip() or clip((t.get("how") or "").replace("(기존 내용 유지) + ", ""), 30)
+
+
 def board():
     """화면·워드·메일 공용 보기.
     open: 할 일(기한 묶음, 묶음 안은 중요도→기한 순) / hold: 보류 / done_days: 완료(날짜별, 최근 30일) / notmine: 내 일 아님(최근 30일)"""
     tasks = jload(TASKS, [])
     state = jload(STATE, {})
+    for t in tasks:  # 화면·워드·메일에 보일 짧은 설명 (저장하지 않음)
+        t["short"], t["short_how"] = short(t), short_how(t)
     td = datetime.date.today()
     today = td.isoformat()
     week_end = (td + datetime.timedelta(days=6 - td.weekday())).isoformat()
@@ -609,7 +626,8 @@ def docx_today():
 
 
 def mark(tid, status, due="", priority=""):
-    """status: done 완료 / notmine 내 일 아님 / hold 보류 / open 다시 할 일로(보류에서 꺼낼 땐 due 필수) / deleted 삭제"""
+    """status: done 완료 / notmine 내 일 아님 / hold 보류 / open 다시 할 일로(보류에서 꺼낼 땐 due 필수) / deleted 삭제
+    due: YYYY-MM-DD 로 기한 변경, "none" 이면 기한 없앰 (할 일 상태에서만)"""
     if status not in ("done", "notmine", "hold", "open", "deleted"):
         raise BotError(f"알 수 없는 상태: {status}")
     tasks = jload(TASKS, [])
@@ -624,8 +642,15 @@ def mark(tid, status, due="", priority=""):
             if prev == "hold" and not due:
                 raise BotError("보류에서 다시 할 일로 옮길 때는 기한을 정해 주세요")
             ch = {}
-            if due and due != t.get("due"):
-                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", due):
+            if due == "none":
+                if prev == "hold":
+                    raise BotError("보류에서 다시 할 일로 옮길 때는 기한을 정해 주세요")
+                if t.get("due"):
+                    ch.update(due="", due_text="직접 지정 (기한 없음)")
+            elif due and due != t.get("due"):
+                try:
+                    datetime.date.fromisoformat(due if re.fullmatch(r"\d{4}-\d{2}-\d{2}", due) else "")
+                except ValueError:
                     raise BotError("기한은 YYYY-MM-DD")
                 ch.update(due=due, due_text=f"직접 지정 ({due[5:].replace('-', '/')})")
             if priority in PRI and priority != t.get("priority"):
@@ -678,10 +703,9 @@ def mail_html(v):
                 f'<tr style="vertical-align:top"><td style="padding:8px;border-bottom:1px solid #DDE1E6;white-space:nowrap">{e(dd)}'
                 f'{"<br><span style=color:#616A75;font-size:12px>" + e(t.get("due_text") or "") + "</span>" if t.get("due_text") else ""}</td>'
                 f'<td style="padding:8px;border-bottom:1px solid #DDE1E6"><b>{e(t["title"])}</b>{" <span style=color:#A86B00>(추정)</span>" if t.get("guessed") else ""}'
-                f'<br><span style="font-size:13px">{e(t.get("detail") or "")}</span>'
-                f'{"<br><span style=font-size:12px;color:#616A75>“" + e(t.get("quote") or "") + "”</span>" if t.get("quote") else ""}</td>'
+                f'<br><span style="font-size:13px">{e(short(t))}</span></td>'
                 f'<td style="padding:8px;border-bottom:1px solid #DDE1E6;white-space:nowrap">{e(t.get("requester") or "")}</td>'
-                f'<td style="padding:8px;border-bottom:1px solid #DDE1E6;font-size:13px">{e(t.get("how") or "")}<br>{links}</td></tr>')
+                f'<td style="padding:8px;border-bottom:1px solid #DDE1E6;font-size:13px">{e(short_how(t))}<br>{links}</td></tr>')
     lr = v.get("last_run") or {}
     errs = "".join(f"<li>{e(x)}</li>" for x in lr.get("errors") or [])
     return (f'<div style="font-family:Pretendard,Malgun Gothic,sans-serif;font-size:14px;color:#1B1F24">'

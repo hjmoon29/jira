@@ -257,14 +257,12 @@ def task_row(no, t):
         if t.get("guessed"):
             run(p, " ", size=8.5)
             badge(p, "추정")
-        if t.get("how"):
-            run(cp(cell), t["how"], size=8.5)
-        if t.get("quote"):
-            run(cp(cell), f"“{t['quote']}”", size=8.5, color=QUOTE, italic=True)
+        if t.get("short_how"):
+            run(cp(cell), t["short_how"], size=8.5)
 
     def c_method(cell):
-        for line in [x.strip() for x in (t.get("detail") or "").split("\n") if x.strip()]:
-            run(cp(cell), line, size=8.5)
+        if t.get("short"):  # 긴 설명·원문 인용은 업무봇 화면의 [자세히]에서 본다
+            run(cp(cell), t["short"], size=8.5)
         links = t.get("links") or []
         if links:
             p = cp(cell)
@@ -275,9 +273,6 @@ def task_row(no, t):
                 if i:
                     run(p, " · ", size=8.5)
                 link(p, lb + (f" {seen[lb]}" if lb in ("메일 원문", "위키", "Drive 문서") and seen[lb] > 1 else ""), u)
-        hist = t.get("history") or []
-        if hist:
-            run(cp(cell), f"갱신 {hist[-1].get('at', '')[5:]}: {hist[-1].get('why', '')}", size=8, color=GRAY)
 
     def c_due(cell):
         run(cp(cell), fmt_due(t), size=9, bold=bool(t.get("overdue_days")), color=RED if t.get("overdue_days") else None)
@@ -383,8 +378,8 @@ def build(v, name="", out_path=None):
         for i, t in enumerate(hold, 1):
             def c_t(cell, t=t):
                 run(cp(cell), t.get("title") or "", size=9)
-                if t.get("detail"):
-                    run(cp(cell), t["detail"].split("\n")[0], size=8.5, color=QUOTE)
+                if t.get("short"):
+                    run(cp(cell), t["short"], size=8.5, color=QUOTE)
 
             def c_w(cell, t=t):
                 p = cp(cell)
@@ -394,7 +389,7 @@ def build(v, name="", out_path=None):
 
             def c_r(cell, t=t):
                 p = cp(cell)
-                run(p, (t.get("requester") or "확인 필요") + (" · " + t["how"] if t.get("how") else ""), size=8.5)
+                run(p, (t.get("requester") or "확인 필요") + (" · " + t["short_how"] if t.get("short_how") else ""), size=8.5)
             rows.append([f"{L}-{i}", c_pri(t), c_t, c_w, c_r])
         table(doc, [620, 760, 3250, 1700, 3576], ["No.", "중요도", "할 일", "보류 · 원래 기한", "근거 · 요청자"], rows)
 

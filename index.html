@@ -166,6 +166,9 @@ table.mtt td.act { white-space: normal; }
 table.mtt td.act .btn { margin-top: 4px; }
 table.mtt td.act input[type=date] { width: 150px; }
 table.mtt td.act select { width: auto; margin-top: 4px; }
+table.mtt .dueb { font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px dashed currentColor; padding: 0; cursor: pointer; }
+table.mtt tr.dueed td { background: rgba(47,91,211,.07); }
+table.mtt tr.dueed input[type=date] { width: 160px; }
 table.mtt td.due .note { font-size: 11px; line-height: 1.35; }
 .ibtn { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; width: 28px; height: 28px; cursor: pointer; margin-left: 2px; }
 .ibtn:disabled { opacity: .3; cursor: default; }
@@ -2569,11 +2572,14 @@ function renderMyTasks(d) {
     `매일 아침 <b>${d.schedule && d.schedule.on ? esc(d.conf.mail_time) + " 자동 실행 → 이 화면 + 워드" + (d.conf.mail_on ? " + 메일" : "") : "자동 실행 꺼짐"}</b>`,
     `<button class="btn" type="button" data-mtdoc="1">워드로 저장·열기</button>`];
   const what = t => `<b>${esc(t.title)}</b>${t.guessed ? ' <span class="pill sim">추정</span>' : ""}
-      <div style="font-size:13px;white-space:pre-line">${esc(t.detail || "")}</div>${t.quote ? `<div class="note" style="margin:2px 0 0">“${esc(t.quote)}”</div>` : ""}
-      ${t.history && t.history.length ? `<div class="note" style="margin:2px 0 0">변경: ${t.history.map(h => esc(h.at.slice(5) + " " + h.why)).join(" / ")}</div>` : ""}`;
-  const how = t => `${esc(t.how || "")}<div>${(t.links || []).map((l, i) => `<a href="${esc(l)}" target="_blank" rel="noopener">원문${t.links.length > 1 ? i + 1 : ""}</a>`).join(" ")}</div>`;
+      <div style="font-size:13px">${esc(t.short || "")}</div>
+      ${t.detail || t.how || t.quote ? `<details style="font-size:12.5px;margin-top:2px"><summary class="note" style="margin:0;cursor:pointer">자세히</summary>
+        <div style="white-space:pre-line;margin-top:4px">${esc(t.detail || "")}</div>
+        ${t.how ? `<div class="note" style="margin:4px 0 0">진행: ${esc(t.how)}</div>` : ""}${t.quote ? `<div class="note" style="margin:4px 0 0">“${esc(t.quote)}”</div>` : ""}
+        ${t.history && t.history.length ? `<div class="note" style="margin:4px 0 0">변경: ${t.history.map(h => esc(h.at.slice(5) + " " + h.why)).join(" / ")}</div>` : ""}</details>` : ""}`;
+  const how = t => `${esc(t.short_how || "")}<div>${(t.links || []).map((l, i) => `<a href="${esc(l)}" target="_blank" rel="noopener">원문${t.links.length > 1 ? i + 1 : ""}</a>`).join(" ")}</div>`;
   const btn = (t, st, txt) => `<button class="btn" type="button" data-mt="${esc(t.id)}" data-st="${st}">${txt}</button>`;
-  const dueCell = t => `${esc(dd(t.due))}${t.overdue_days ? `<div style="color:#C2412D;font-weight:700;font-size:12px">${t.overdue_days}일 지남</div>` : ""}${t.due_text ? `<div class="note" style="margin:0">${esc(t.due_text)}</div>` : ""}`;
+  const dueCell = t => `<button class="dueb" type="button" data-duefor="${esc(t.id)}" data-due="${esc(t.due || "")}" title="눌러서 기한 바꾸기">${t.due ? esc(dd(t.due)) : "기한 정하기"}</button>${t.overdue_days ? `<div style="color:#C2412D;font-weight:700;font-size:12px">${t.overdue_days}일 지남</div>` : ""}${t.due_text ? `<div class="note" style="margin:0">${esc(t.due_text)}</div>` : ""}`;
   const openRow = t => `<tr><td class="nowrap">${pri(t)}</td><td class="due">${dueCell(t)}</td><td>${what(t)}</td>
     <td class="rq">${esc(t.requester || "")}</td><td style="font-size:13px">${how(t)}</td>
     <td class="nowrap">${btn(t, "done", "완료")} ${btn(t, "notmine", "내 일 아님")} ${btn(t, "hold", "보류")}</td></tr>`;
@@ -2617,6 +2623,41 @@ $("result").addEventListener("click", async e => {
   const f = ((bot.actions.find(a => a.id === "find") || {}).fields || []);
   const params = Object.fromEntries(f.map(x => [x.name, x.default ?? ""]));
   await runAction("find", params, "board");
+});
+// 기한 바꾸기: 기한을 누르면 바로 아래 줄에 날짜 입력이 열림 (다시 누르면 닫힘)
+async function mtSaveDue(tr, due) {
+  if (busy) { setStatus("bad", BUSY_MSG); return; }
+  const inp = tr.querySelector("input");
+  if (!due) { inp.style.outline = "2px solid #C2412D"; inp.focus(); return; }
+  if (due === inp.defaultValue) { tr.remove(); return; }
+  const rel = holdBusy(); tr.querySelectorAll("button").forEach(x => x.disabled = true);
+  const res = await api("/api/run", { bot: "my-tasks", action: "mark", params: { id: tr.dataset.dueedit, status: "open", due } }).catch(() => ({ ok: false, text: "서버 연결 실패" }));
+  rel(); showResult(res);
+}
+$("result").addEventListener("click", e => {
+  const b = e.target.closest("[data-duefor]"), s = e.target.closest("[data-duesave]");
+  if (s) {
+    const tr = s.closest("tr"), k = s.dataset.duesave;
+    if (k === "cancel") tr.remove(); else mtSaveDue(tr, k === "none" ? "none" : tr.querySelector("input").value);
+    return;
+  }
+  if (!b) return;
+  const row = b.closest("tr"), open = row.nextElementSibling, same = open && open.classList.contains("dueed");
+  $("result").querySelectorAll("tr.dueed").forEach(x => x.remove());
+  if (same) return;
+  const tr = document.createElement("tr");
+  tr.className = "dueed"; tr.dataset.dueedit = b.dataset.duefor;
+  tr.innerHTML = `<td></td><td colspan="5">기한 바꾸기 <input type="date" value="${esc(b.dataset.due)}" aria-label="새 기한">
+    <button class="btn primary" type="button" data-duesave="ok">저장</button>
+    ${b.dataset.due ? '<button class="btn" type="button" data-duesave="none">기한 없애기</button>' : ""}
+    <button class="btn" type="button" data-duesave="cancel">취소</button></td>`;
+  row.after(tr); tr.querySelector("input").focus();
+});
+$("result").addEventListener("keydown", e => {
+  const tr = e.target.closest && e.target.closest("tr.dueed");
+  if (!tr || e.target.tagName !== "INPUT") return;
+  if (e.key === "Enter") { e.preventDefault(); mtSaveDue(tr, e.target.value); }
+  if (e.key === "Escape") tr.remove();
 });
 $("result").addEventListener("click", async e => {
   const doc = e.target.closest("[data-mtdoc]");
@@ -3200,9 +3241,8 @@ async function dueAlert(force) {
   // 제목을 누르면 세부 내용(무엇을·어떻게·원문)을 펼침, 아래 버튼으로 바로 완료·내 일 아님·보류
   const li = t => `<li class="${t.left < 0 ? "over" : ""}" data-dueid="${esc(t.id)}"><div><div class="dd">${dd(t)}</div><div class="note" style="margin:0">${esc(md(t.due))}</div></div>
     <div class="tt">${t.priority === "높음" ? '<span class="pill bad">높음</span> ' : ""}<b data-duemore="1" role="button" tabindex="0" title="세부 내용 보기">${esc(t.title)}</b>${t.guessed ? ' <span class="pill sim">추정</span>' : ""}${t.requester ? `<small>시킨 사람: ${esc(t.requester)}</small>` : ""}</div>
-    <div class="more">${t.detail ? `<div class="ds">${esc(t.detail)}</div>` : '<div class="mt">세부 내용 없음</div>'}
-      ${t.due_text ? `<div class="mt">기한 근거: ${esc(t.due_text)}</div>` : ""}${t.quote ? `<div class="mt">“${esc(t.quote)}”</div>` : ""}
-      ${t.how ? `<div class="mt">어떻게: ${esc(t.how)}</div>` : ""}
+    <div class="more">${t.brief || t.detail ? `<div class="ds">${esc(t.brief || t.detail)}</div>` : '<div class="mt">세부 내용 없음</div>'}
+      ${t.due_text ? `<div class="mt">기한 근거: ${esc(t.due_text)}</div>` : ""}${t.how_brief || t.how ? `<div class="mt">어떻게: ${esc(t.how_brief || t.how)}</div>` : ""}
       ${(t.links || []).length ? `<div class="mt">${t.links.map((l, i) => `<a href="${esc(l)}" target="_blank" rel="noopener">원문${t.links.length > 1 ? i + 1 : ""}</a>`).join(" ")}</div>` : ""}</div>
     <div class="acts"><button class="btn" type="button" data-duest="done">완료</button><button class="btn" type="button" data-duest="notmine">내 일 아님</button><button class="btn" type="button" data-duest="hold">보류</button></div></li>`;
   const g = $("duedlg");

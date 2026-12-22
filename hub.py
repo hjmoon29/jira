@@ -116,7 +116,7 @@ def due_alert():
             continue
         items.append({"id": t.get("id"), "title": t.get("title", ""), "due": due.isoformat(), "left": left,
                       "priority": t.get("priority") or "보통", "requester": t.get("requester", ""),
-                      "detail": t.get("detail", ""), "how": t.get("how", ""), "quote": t.get("quote", ""),
+                      "detail": t.get("detail", ""), "brief": t.get("brief", ""), "how_brief": t.get("how_brief", ""), "how": t.get("how", ""), "quote": t.get("quote", ""),
                       "links": t.get("links") or [], "guessed": bool(t.get("guessed")), "due_text": t.get("due_text", "")})
     rank = {"높음": 0, "보통": 1, "낮음": 2}
     items.sort(key=lambda x: (x["left"], rank.get(x["priority"], 1)))
